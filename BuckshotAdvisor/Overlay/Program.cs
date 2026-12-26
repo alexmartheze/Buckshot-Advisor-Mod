@@ -409,12 +409,14 @@ internal static class Program
             "layout-baseline" => RepeatsStatsDemo(blind: false, luck: StatsDemoLuck.Baseline),
             "layout-normal" => RepeatsStatsDemo(blind: false, luck: StatsDemoLuck.Normal),
             "layout-max" => RepeatsStatsDemo(blind: false, luck: StatsDemoLuck.Max),
+            "seen" => [.. SeenStatsDemo.SelectMany(m => m)],
             "games" or "games-many" => [.. Enumerable.Repeat(DefaultStatsDemo, variant == "games" ? 3 : 30).SelectMany(m => m)],
             _ => DefaultStatsDemo,
         };
         // A double or nothing run: each game the usual match again.
         int[]? games = variant is "games" or "games-many"
-            ? [.. Enumerable.Range(1, moves.Length / DefaultStatsDemo.Length - 1).Select(g => g * DefaultStatsDemo.Length)] : null;
+            ? [.. Enumerable.Range(1, moves.Length / DefaultStatsDemo.Length - 1).Select(g => g * DefaultStatsDemo.Length)]
+            : variant == "seen" ? [.. Enumerable.Range(1, SeenStatsDemo.Length - 1).Select(g => SeenStatsDemo.Take(g).Sum(m => m.Length))] : null;
         int followed = moves.Count(m => m.Followed), cheated = moves.Count(m => m.Cheat);
         form.ShowStatus(variant switch
             {
@@ -429,6 +431,48 @@ internal static class Program
         if (variant == "restroom") form.ShowStatus(StatusText.AfterLoss(StatusText.PhaseStatus("Pills")!));
         if (variant == "revived") form.ShowStatus(StatusText.PhaseStatus("Revived", 1)!);
     }
+
+    /// <summary>
+    /// A double or nothing run for the shells seen mark: cheat mode, off again with its shells known, then
+    /// neither; the same with blind mode over part of it; the shells seen without a move in cheat mode; and
+    /// a game with no mode at all.
+    /// </summary>
+    private static readonly MoveStat[][] SeenStatsDemo =
+    [
+        [
+            new("Use the magnifying glass", true, 0.62, 0.68),
+            new("Shoot the dealer", true, 0.68, 0.74, "Lucky"),
+            new("Shoot the dealer", true, 0.74, 0.86, Cheat: true),
+            new("Use the handsaw, then shoot the dealer", true, 0.86, 0.93, Cheat: true),
+            new("Shoot yourself", false, 0.71, 0.8, Seen: true),
+            new("Shoot the dealer", false, 0.8, 0.9, Seen: true),
+            new("Use the beer", true, 0.78, 0.7),
+            new("Shoot the dealer", true, 0.7, 1, "Dealer unlucky"),
+        ],
+        [
+            new("Shoot yourself", true, 0.55, 0.6, Blind: true),
+            new("Use the handcuffs", true, 0.6, 0.72, Blind: true, Cheat: true),
+            new("Shoot the dealer", true, 0.72, 0.81, Blind: true, Cheat: true),
+            new("Shoot yourself", false, 0.58, 0.7, Blind: true, Seen: true),
+            new("Shoot the dealer", true, 0.7, 0.64, "Dealer lucky", Blind: true, Seen: true),
+            new("Use the inverter", false, 0.64, 0.77, Seen: true),
+            new("Shoot the dealer", true, 0.77, 1),
+        ],
+        [
+            new("Use the beer", true, 0.6, 0.57),
+            new("Shoot the dealer", false, 0.57, 0.69, Seen: true),
+            new("Shoot yourself", false, 0.69, 0.75, Seen: true),
+            new("Shoot the dealer", true, 0.75, 0.52, "Unlucky"),
+            new("Use the cigarettes", true, 0.52, 0.66),
+            new("Shoot the dealer", true, 0.66, 1, "Lucky"),
+        ],
+        [
+            new("Shoot the dealer", true, 0.59, 0.67),
+            new("Use the magnifying glass", true, 0.67, 0.73),
+            new("Shoot yourself", true, 0.73, 0.41, "Unlucky"),
+            new("Shoot the dealer", true, 0.41, 0, "Dealer lucky"),
+        ],
+    ];
 
     /// <summary>The stats demo's usual match: blind mode, then both, then cheat mode alone.</summary>
     private static readonly MoveStat[] DefaultStatsDemo =

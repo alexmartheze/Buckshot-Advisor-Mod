@@ -14,6 +14,8 @@ namespace BuckshotAdvisor.Core.Overlay;
 ///                                      why each move of the advice just sent gets its win chance
 ///   {"type":"quit"}                    close the overlay
 ///   {"type":"cheat","on":true}         cheat mode is on (or off): the overlay looks the part
+///   {"type":"shellsSeen","on":true}    cheat mode showed this load's shells (or that no longer matters):
+///                                      the next picture says so while cheat mode is off
 ///   {"type":"volume","volume":0.8}     the game's volume, 0 to 1: the overlay's sounds follow it
 ///   {"type":"cue","cue":"Lucky"}       play one of the overlay's sounds (see SoundCue)
 ///   {"type":"gameUpdated"}             the game is newer than the mod: show the pop-up that says so
@@ -41,7 +43,7 @@ public sealed record OverlayMessage
     public string? Name { get; init; }
     // With an explain message: why each move gets its number.
     public IReadOnlyList<MoveExplanation>? Explanations { get; init; }
-    /// <summary>With a cheat message: whether cheat mode is on.</summary>
+    /// <summary>With a cheat, blind or shells seen message: whether it is on.</summary>
     public bool? On { get; init; }
     /// <summary>With a volume message: the game's volume, 0 to 1.</summary>
     public double? Volume { get; init; }
@@ -51,7 +53,7 @@ public sealed record OverlayMessage
     public MatchStats? Stats { get; init; }
 
     // The "type" values used on the wire.
-    public const string AdviceType = "advice", StatusType = "status", QuitType = "quit", ExplainType = "explain", CheatType = "cheat", VolumeType = "volume", CueType = "cue", GameUpdatedType = "gameUpdated", StatsType = "stats", BlindType = "blind";
+    public const string AdviceType = "advice", StatusType = "status", QuitType = "quit", ExplainType = "explain", CheatType = "cheat", VolumeType = "volume", CueType = "cue", GameUpdatedType = "gameUpdated", StatsType = "stats", BlindType = "blind", ShellsSeenType = "shellsSeen";
 
     // Shortcuts that build each kind of message.
     public static OverlayMessage ForAdvice(Advice a) => new() { Type = AdviceType, Advice = a };
@@ -60,6 +62,7 @@ public sealed record OverlayMessage
     public static OverlayMessage Quit() => new() { Type = QuitType };
     public static OverlayMessage ForCheat(bool on) => new() { Type = CheatType, On = on };
     public static OverlayMessage ForBlind(bool on) => new() { Type = BlindType, On = on };
+    public static OverlayMessage ForShellsSeen(bool on) => new() { Type = ShellsSeenType, On = on };
     public static OverlayMessage ForVolume(double volume) => new() { Type = VolumeType, Volume = volume };
     public static OverlayMessage ForCue(SoundCue cue) => new() { Type = CueType, Cue = cue };
     public static OverlayMessage GameUpdated() => new() { Type = GameUpdatedType };

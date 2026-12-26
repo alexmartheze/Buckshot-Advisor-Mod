@@ -139,13 +139,13 @@ internal static partial class OverlayPainter
         string[] labels = [Caps(t, AdviceText.ReportLabel), Caps(t, AdviceText.CancelLabel)];
         bool canReport = view.CanReport;
         float reportMiddle = 0; // across, for the line under it
-        rows.Add(new(PopupButtonHeight * scale, (g, r) =>
+        rows.Add(new(ButtonRow(scale), (g, r) =>
         {
             var widths = labels.Select(l => g.MeasureString(l, fonts.Body).Width + 24 * scale).ToArray();
             float x = r.X + (r.Width - widths.Sum() - PopupButtonGap * scale) / 2;
             for (int i = 0; i < labels.Length; i++)
             {
-                var at = new RectangleF(x, r.Y, widths[i], r.Height);
+                var at = OnPixels(new RectangleF(x, r.Y, widths[i], r.Height));
                 x += widths[i] + PopupButtonGap * scale;
                 if (i == 0) reportMiddle = at.X + at.Width / 2;
                 if (i == 0 && !canReport) { DrawOffButton(g, at, labels[i], fonts.Body, t, scale, down: 1 * scale); continue; }
@@ -166,9 +166,10 @@ internal static partial class OverlayPainter
         using (var g = Graphics.FromImage(image.Content))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality; // like the highlight, or they sit half a pixel apart
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            float ts = scale / zoom, edge = (t.HasFrame ? FrameInset : 0) + Padding, size = ButtonSize * ts;
-            hits[BugMinimizeZone] = new RectangleF(image.Size.Width - edge * scale - size, edge * scale, size, size);
+            float ts = scale / zoom, edge = (t.HasFrame ? FrameInset : 0) + Padding, size = MathF.Round(ButtonSize * ts);
+            hits[BugMinimizeZone] = new RectangleF(MathF.Round(image.Size.Width - edge * scale - size), MathF.Round(edge * scale), size, size);
             using var font = t.FontAt(12, ts);
             DrawButton(g, hits[BugMinimizeZone], "_", font, hover == BugMinimizeZone, t, ts);
         }
