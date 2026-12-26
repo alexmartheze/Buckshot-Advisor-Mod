@@ -2220,7 +2220,7 @@ internal static partial class OverlayPainter
         var inks = names.Select(name => Ink(name, font)).ToArray();
         // Only one game is framed at a time, so the gap only needs room for one frame (and two pixels more); the strip is
         // inset by as much at each end, so the frame isn't cut off there, scrolled all the way or not.
-        float pad = 6 * scale, inset = (FrameOut + 1) * scale, gap = inset + 2 * scale, height = MathF.Round(Ink("H", font).Height + 8 * scale);
+        float pad = 6 * scale, inset = (FrameOut + 1) * scale, gap = MathF.Round(inset + 2 * scale), height = MathF.Round(Ink("H", font).Height + 8 * scale);
         // Where the buttons show stops this far in from each side, leaving room for the dashed line
         // beside a side with buttons out of sight; it reaches as far above and below as the frame does.
         float side = 3 * scale, reach = (FrameOut + 1) * scale;
