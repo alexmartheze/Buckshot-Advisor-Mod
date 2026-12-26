@@ -49,6 +49,7 @@ public sealed class OverlayProcessSink : IAdviceSink, ICheatSwitch, IDisposable
     private bool _lastIsStats; // _lastExplain is match stats, which outlast some statuses
     private string? _lastStatus; // the last status sent, which decides that with the one after it
     private bool _cheat; // cheat mode as last sent; a reopened overlay is told when it's on
+    private bool _shellsSeen; // the same for the shells seen in cheat mode still counting
     private double _volume; // the game's volume as last sent; a reopened overlay is told it too
 
     /// <summary>Why the overlay can't show anything right now, if it can't.</summary>
@@ -243,6 +244,13 @@ public sealed class OverlayProcessSink : IAdviceSink, ICheatSwitch, IDisposable
         Send(OverlayMessage.ForCheat(on));
     }
 
+    public void ShowShellsSeen(bool on)
+    {
+        // Remember it for an overlay that restarts.
+        lock (_gate) _shellsSeen = on;
+        Send(OverlayMessage.ForShellsSeen(on));
+    }
+
     public void SetVolume(double volume)
     {
         // Remember the volume for an overlay that restarts.
@@ -297,6 +305,7 @@ public sealed class OverlayProcessSink : IAdviceSink, ICheatSwitch, IDisposable
                 if (_stdin == null) return;
                 // Catch the new window up on what it showed before, this line included.
                 if (_cheat) Write(OverlayMessage.ForCheat(true).ToLine());
+                if (_shellsSeen) Write(OverlayMessage.ForShellsSeen(true).ToLine());
                 if (_volume > 0) Write(OverlayMessage.ForVolume(_volume).ToLine());
                 if (_lastMain != null) Write(_lastMain);
                 if (_lastExplain != null) Write(_lastExplain);

@@ -137,6 +137,10 @@ public class CheatModeTests
         public void ShowAdvice(Advice advice) => Advice.Add(advice);
         public void ShowStatus(string message) => Status.Add(message);
         public void ShowCheat(bool on) => Cheat.Add(on);
+        public bool ShellsSeen { get; private set; }
+        public void ShowShellsSeen(bool on) => ShellsSeen = on;
+        /// <summary>What the panel marks: the overlay hides it while cheat mode is on.</summary>
+        public bool Marked => ShellsSeen && !(Cheat.Count > 0 && Cheat[^1]);
     }
 
     private static (LiveMode Live, RecordingSink Sink, List<BridgeMessage> ToGame) NewLive()
@@ -479,5 +483,97 @@ public class CheatModeTests
         live.OnMessage(new ShotMessage(Side.Dealer, Side.Player, Shell.Live, 1)); // 20%: the dealer got lucky
         Assert.Contains(AdviceText.DealerLuckyFlash, sink.Status);
         Assert.Equal([SoundCue.Unlucky], sink.Cues);
+    }
+
+    // A game where cheat mode showed the load's shells and was switched off again.
+    private static (LiveMode Live, RecordingSink Sink) Peeked(int live, int blank, params Shell[] order)
+    {
+        var (mode, sink, _) = NewLive();
+        mode.OnMessage(new HelloMessage(LiveMode.CheatBridgeVersion, "singleplayer"));
+        mode.OnMessage(Load(live, blank));
+        mode.OnMessage(new TurnMessage(Side.Player));
+        Assert.False(sink.Marked);
+        mode.SetCheat(true);
+        mode.OnMessage(Order(order));
+        Assert.False(sink.Marked);
+        mode.SetCheat(false);
+        return (mode, sink);
+    }
+
+    // The panel's mark: there once cheat mode is off again, gone while it is on, gone with the next load.
+    [Fact]
+    public void TheShellsSeenMarkShowsOnlyWhileCheatModeIsOffAgain()
+    {
+        var (live, sink) = Peeked(2, 3, L, B, B, L, B);
+        Assert.True(sink.Marked);
+        live.SetCheat(true);
+        live.OnMessage(Order(L, B, B, L, B));
+        Assert.False(sink.Marked);
+        live.SetCheat(false);
+        Assert.True(sink.Marked);
+
+        live.OnMessage(new ShotMessage(Side.Player, Side.Dealer, L, 1));
+        live.OnMessage(new TurnMessage(Side.Dealer));
+        Assert.True(sink.Marked); // on the dealer's turn too
+        live.OnMessage(Load(1, 4));
+        live.OnMessage(new TurnMessage(Side.Player));
+        Assert.False(sink.Marked);
+    }
+
+    // Switched off before the real order came: nothing was seen, so no mark.
+    [Fact]
+    public void NoMarkWhenCheatModeNeverShowedTheShells()
+    {
+        var (live, sink, _) = NewLive();
+        live.OnMessage(new HelloMessage(LiveMode.CheatBridgeVersion, "singleplayer"));
+        live.OnMessage(Load(1, 4));
+        live.OnMessage(new TurnMessage(Side.Player));
+        live.SetCheat(true);
+        live.SetCheat(false);
+        Assert.False(sink.Marked);
+    }
+
+    // The match ending takes the mark off the recap.
+    [Fact]
+    public void TheMarkGoesWhenTheMatchEnds()
+    {
+        var (live, sink) = Peeked(2, 3, L, B, B, L, B);
+        live.OnMessage(new PhaseMessage("Lost"));
+        Assert.False(sink.Marked);
+    }
+
+    // Knowing some shells fairly isn't enough; once the magnifier and the counts give every one left,
+    // the mark goes and the next moves no longer count as cheat mode.
+    [Fact]
+    public void ShellsWorkedOutFairlyEndTheMarkAndTheCounting()
+    {
+        var (live, sink) = Peeked(2, 2, B, L, L, B);
+        live.OnMessage(new ItemMessage(Side.Player, Item.MagnifyingGlass));
+        live.OnMessage(new RevealMessage(0, B, Item.MagnifyingGlass));
+        live.OnMessage(new TurnMessage(Side.Player));
+        Assert.True(sink.Marked); // one of four known
+        live.OnMessage(new ShotMessage(Side.Player, Side.Player, B, 0));
+        live.OnMessage(new TurnMessage(Side.Player));
+        Assert.True(sink.Marked); // 2 live, 1 blank, in some order
+        live.OnMessage(new ItemMessage(Side.Player, Item.BurnerPhone));
+        live.OnMessage(new RevealMessage(2, B, Item.BurnerPhone));
+        live.OnMessage(new TurnMessage(Side.Player));
+        Assert.False(sink.Marked); // the last is blank, so the other two are live
+        live.OnMessage(new ShotMessage(Side.Player, Side.Dealer, L, 1));
+
+        live.OnMessage(new PhaseMessage("Lost"));
+        live.OnMessage(new PhaseMessage("Heaven"));
+        var cheat = sink.Stats[^1].Moves.Select(m => m.Cheat).ToArray();
+        Assert.True(cheat[0]);
+        Assert.False(cheat[^1]);
+    }
+
+    // The message the overlay gets, there and back.
+    [Fact]
+    public void TheMarkSurvivesTheWire()
+    {
+        var line = OverlayMessage.ForShellsSeen(true).ToLine();
+        Assert.Equal("""{"type":"shellsSeen","on":true}""", line);
+        Assert.Equal((OverlayMessage.ShellsSeenType, true), (OverlayMessage.TryParse(line)!.Type, OverlayMessage.TryParse(line)!.On));
     }
 }

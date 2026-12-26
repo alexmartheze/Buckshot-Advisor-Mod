@@ -152,6 +152,7 @@ internal sealed class OverlayForm : LayeredForm, IAdviceSink
     private readonly OverlayTheme _baseTheme = OverlayPainter.Theme; // the look with cheat mode off
     private HatchStage? _stage;
     private bool _cheat;
+    private bool _shellsSeen; // cheat mode showed this load's shells: moves still count as cheat mode once it's off
     private float _leverFrom;      // the switch's position when it was flipped (1: was on)
     private bool _puttingBack;     // the put-back button, not the switch: the mode stays as it is
     private bool _putBackHeld;     // the put-back button is held down: its cap stays in until let go
@@ -317,6 +318,7 @@ internal sealed class OverlayForm : LayeredForm, IAdviceSink
             case OverlayMessage.ExplainType when m.Explanations != null: ShowExplanations(m.Explanations); break;
             case OverlayMessage.QuitType: CloseSoon(); break;
             case OverlayMessage.CheatType when m.On is { } on: OnUi(() => SetCheat(on)); break;
+            case OverlayMessage.ShellsSeenType when m.On is { } seen: OnUi(() => _shellsSeen = seen); break; // drawn with the advice or status that follows
             case OverlayMessage.VolumeType when m.Volume is { } volume: OnUi(() => _sound.Volume = volume); break;
             case OverlayMessage.CueType when m.Cue is { } cue: OnUi(() => _sound.Play(cue)); break;
             case OverlayMessage.GameUpdatedType: OnUi(ShowGameUpdated); break;
@@ -1433,7 +1435,7 @@ internal sealed class OverlayForm : LayeredForm, IAdviceSink
     // ---- buttons ----
 
     /// <summary>The view as drawn: which buttons are off depends on what is up (advice, the recap).</summary>
-    private PanelView ShownView => _view with { NoMoves = _advice == null, AtRecap = _stats != null, OutOfMatch = !_inMatch, Muted = _sound.Muted };
+    private PanelView ShownView => _view with { NoMoves = _advice == null, AtRecap = _stats != null, OutOfMatch = !_inMatch, Muted = _sound.Muted, ShellsSeen = _shellsSeen && !_cheat };
 
     private PanelButton? ButtonAt(Point p)
     {

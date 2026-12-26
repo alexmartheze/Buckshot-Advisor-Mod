@@ -37,6 +37,7 @@ public sealed class LiveMode(IAdviceSink sink)
     private KnowledgeTracker _cheatTracker = new(cheat: true);  // the same, plus the real shell order
     private bool _cheat;            // cheat mode is on: advise from _cheatTracker
     private bool _shellsSeen;       // cheat mode showed this load's shells: its moves count as cheat mode even once it's off
+    private bool _shellsSeenShown;  // the panel was told that they still count (see ShowShellsSeen)
     private int? _bridgeVersion;    // the protocol the game's bridge said hello with (null: no hello yet)
     private readonly AchievementWatch _achievements = new(); // Steam's answers, and what the notes go by
     // The last "shells don't add up" reason shown, so it's shown once.
@@ -144,6 +145,7 @@ public sealed class LiveMode(IAdviceSink sink)
             _cheat = on;
             // Tell the game's bridge first.
             bool told = SendToGame(new CheatMessage(on));
+            ShowShellsSeen();
             sink.ShowCheat(on);
             _recap.OnCheat(on || _shellsSeen);
             _lastProblem = Active.OutOfSyncReason;
@@ -160,11 +162,36 @@ public sealed class LiveMode(IAdviceSink sink)
 
     /// <summary>
     /// The panel shows this position now. In cheat mode with the real order in, the player has seen the
-    /// load's shells: switching off doesn't undo that, so it lasts until the next load.
+    /// load's shells: switching off doesn't undo that, so it lasts until the next load, or until they
+    /// know every shell left without it (see <see cref="KnowsShellsFairly"/>).
     /// </summary>
     private void NoteShellsSeen(GameState state)
     {
-        if (_cheat && !state.Known.Take(state.Remaining).Contains(ShellKnowledge.Unknown)) _shellsSeen = true;
+        if (_cheat && !state.Known.Take(state.Remaining).Contains(ShellKnowledge.Unknown) && !KnowsShellsFairly()) _shellsSeen = true;
+    }
+
+    /// <summary>
+    /// The player knows every shell left without cheat mode: from the magnifier, the phone or the counts.
+    /// Having seen them in cheat mode tells them nothing more.
+    /// </summary>
+    private bool KnowsShellsFairly()
+    {
+        if (!_tracker.IsReady || _tracker.State.Remaining == 0) return false;
+        var state = _tracker.State.Clone();
+        state.Normalize();
+        return !Advice.ShellsAsShown(state).Contains(ShellKnowledge.Unknown);
+    }
+
+    /// <summary>
+    /// Tells the panel whether the shells seen in cheat mode still count, for its mark. Only while a load
+    /// is being played: not between loads, nor once the match is over.
+    /// </summary>
+    private void ShowShellsSeen()
+    {
+        bool shown = _shellsSeen && InPlay() && Active.State.Remaining > 0;
+        if (shown == _shellsSeenShown) return;
+        _shellsSeenShown = shown;
+        sink.ShowShellsSeen(shown);
     }
 
     /// <summary>The position on the panel, worked out again: the dealer's turn card or the player's advice.</summary>
@@ -510,6 +537,9 @@ public sealed class LiveMode(IAdviceSink sink)
             if (_recap.Take(out stats) is { } recap) status += " " + recap;
             (_endStatus, _endStats) = (status, stats);
         }
+        // The round, the match or the load is over: so is its advice. Not while the dealer
+        // loads the shells just counted: their advice comes with the player's turn.
+        if (!KeepsTheLoad(phase.Phase)) _waitForLoad = true;
         // The waiver and the box get extra lines under the status.
         if (phase.Phase == "Waiver") ShowWaiver(status);
         else if (phase.Phase == "Items") ShowBox(status);
@@ -519,9 +549,6 @@ public sealed class LiveMode(IAdviceSink sink)
         if (stats != null) Show(() => sink.ShowMatchStats(stats), adds: true);
         if (phase.Phase == "God" && GodHumWanted(fromBox: before is "Items" or "ItemsFull"))
             sink.PlayCue(SoundCue.God);
-        // The round, the match or the load is over: so is its advice. Not while the dealer
-        // loads the shells just counted: their advice comes with the player's turn.
-        if (!KeepsTheLoad(phase.Phase)) _waitForLoad = true;
         _matchEnded = EndsTheMatch(phase.Phase);
     }
 
@@ -593,6 +620,12 @@ public sealed class LiveMode(IAdviceSink sink)
         if (!(replayed && _replaySeenBefore)) _recap.OnAction(message);
         _tracker.Apply(message);
         _cheatTracker.Apply(message);
+        // Every shell left worked out fairly: the look in cheat mode no longer counts for the next moves.
+        if (_shellsSeen && KnowsShellsFairly())
+        {
+            _shellsSeen = false;
+            _recap.OnCheat(_cheat);
+        }
         // A lucky or unlucky shot: count it and flash it.
         if (luck != null && _tracker.IsReady)
         {
@@ -845,6 +878,7 @@ public sealed class LiveMode(IAdviceSink sink)
         // No flash on screen: show it straight away.
         if (_flash == 0)
         {
+            ShowShellsSeen();
             show();
             return;
         }
@@ -864,6 +898,7 @@ public sealed class LiveMode(IAdviceSink sink)
         _flash = flash;
         _held.Clear();
         ClearAdvice();
+        ShowShellsSeen();
         sink.ShowStatus(word);
         // The cue is for the player: the dealer's bad luck is good news, so it gets the lucky buzz.
         sink.PlayCue(word is AdviceText.LuckyFlash or AdviceText.DealerUnluckyFlash ? SoundCue.Lucky : SoundCue.Unlucky);
@@ -874,6 +909,7 @@ public sealed class LiveMode(IAdviceSink sink)
             {
                 if (_flash != flash) return; // a later flash ends itself
                 _flash = 0;
+                ShowShellsSeen();
                 foreach (var show in _held) show();
                 _held.Clear();
             }

@@ -165,6 +165,9 @@ public static class AdviceText
     /// <summary>The cheat switch on the board behind the panel: its title, by what flipping it does.</summary>
     public static string CheatSwitchTitle(bool on) => on ? "Disable cheat mode" : "Enable cheat mode";
 
+    /// <summary>At the bottom of the panel while cheat mode is off but the shells it showed still count.</summary>
+    public const string ShellsSeenMark = "Shells seen: still counts as cheat mode";
+
     /// <summary>What cheat mode does, in brackets under the switch's title.</summary>
     public const string CheatSwitchWhat = "(The advisor also sees what the dealer knows: the real shells in the gun)";
 
@@ -245,7 +248,7 @@ public static class AdviceText
         ("Advice", "The best move at that point, as the advisor showed it."),
         ("You", "\"Followed\" means you played the advice. \"Ignored\" means you did something else."),
         ("Blind", "Ticked if blind mode hid the advice for that whole move. If you saw the advice first, it doesn't count."),
-        ("Cheat", "Ticked if you knew the shells from cheat mode: it was on for that move, or had shown them earlier in the same load."),
+        ("Cheat", "Ticked if you knew the shells from cheat mode: it was on for that move, or had shown them earlier in the same load and you hadn't worked them all out since."),
         ("Luck", "A shot that went a way it had a 30% chance or less of going. \"Lucky\" and \"Unlucky\" are your shots, \"Dealer lucky\" and \"Dealer unlucky\" are his. "
             + "It doesn't count when the shooter could know the shell, like you in cheat mode."),
         ("+/-", "How far your win chance moved by your next move, or by the end of the round. Green is up, red is down."),

@@ -369,8 +369,13 @@ internal static partial class OverlayPainter
                 rows.Add(WrappedSplitRow(c.Alternatives[i].Move, c.Alternatives[i].WinPercent + " win", fonts.Body, t.Dim, t.Text, inner));
             }
         }
+        if (view.ShellsSeen) rows.AddRange(ShellsSeenRows(fonts, t, scale));
         return WithTips(Compose(rows, view, CompactWidth(t), t, scale, bolts), tips);
     }
+
+    /// <summary>The small red line at the very bottom (see <see cref="PanelView.ShellsSeen"/>): nothing above it moves.</summary>
+    private static Row[] ShellsSeenRows(Fonts fonts, OverlayTheme t, float scale) =>
+        [Spacer(2 * scale), TextRow(Caps(t, AdviceText.ShellsSeenMark), fonts.Count, OverlayTheme.CheatRed)];
 
     private static PanelImage WithTips(PanelImage image, List<HoverSpot> tips) =>
         tips.Count == 0 ? image : new PanelImage(image.Content, image.Tab, image.Bolts) { Tips = [.. image.Tips, .. tips] };
@@ -473,6 +478,7 @@ internal static partial class OverlayPainter
         // The thanks line and the notes, then the stats button.
         if (thanks != null) { rows.Add(Spacer(12 * scale)); rows.Add(ThanksRow(thanks, fonts.Tiny, t, fx)); }
         rows.AddRange(NoteRows(notes, fonts, t, scale, inner));
+        if (view.ShellsSeen) rows.AddRange(ShellsSeenRows(fonts, t, scale));
         if (offer)
         {
             rows.Add(Spacer(12 * scale));

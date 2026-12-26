@@ -36,6 +36,12 @@ internal readonly record struct PanelView(bool Expanded = false, bool Info = fal
     /// <summary>Set by the form: every sound of the mod is off (the speaker button), drawn with a cross.</summary>
     public bool Muted { get; init; }
 
+    /// <summary>
+    /// Set by the form while cheat mode is off but the shells it showed still count: a small red line
+    /// at the bottom of the advice or status says so.
+    /// </summary>
+    public bool ShellsSeen { get; init; }
+
     /// <summary>The info view is open on the panel, to be read.</summary>
     public bool Reading => Info && !Minimized && !Locked;
 

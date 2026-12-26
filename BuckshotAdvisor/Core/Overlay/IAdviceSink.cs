@@ -34,6 +34,12 @@ public interface IAdviceSink
     /// </summary>
     void ShowCheat(bool on) { }
 
+    /// <summary>
+    /// Whether moves still count as cheat mode once it is off, since it showed this load's shells. Sent
+    /// before the advice or status it goes with; the overlay marks it while cheat mode is off.
+    /// </summary>
+    void ShowShellsSeen(bool on) { }
+
     /// <summary>The game's volume, 0 to 1 (0 also while no game is connected): sounds follow it.</summary>
     void SetVolume(double volume) { }
 
@@ -66,6 +72,7 @@ public sealed class MultiAdviceSink(params IAdviceSink[] sinks) : IAdviceSink
     public void ShowExplanations(IReadOnlyList<MoveExplanation> e) { foreach (var s in sinks) s.ShowExplanations(e); }
     public void ShowWaiver(string status, string name) { foreach (var s in sinks) s.ShowWaiver(status, name); }
     public void ShowCheat(bool on) { foreach (var s in sinks) s.ShowCheat(on); }
+    public void ShowShellsSeen(bool on) { foreach (var s in sinks) s.ShowShellsSeen(on); }
     public void SetVolume(double volume) { foreach (var s in sinks) s.SetVolume(volume); }
     public void PlayCue(SoundCue cue) { foreach (var s in sinks) s.PlayCue(cue); }
     public void ShowGameUpdated(IReadOnlyList<string> missing) { foreach (var s in sinks) s.ShowGameUpdated(missing); }
