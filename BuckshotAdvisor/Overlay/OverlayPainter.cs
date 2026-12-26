@@ -498,7 +498,7 @@ internal static partial class OverlayPainter
             using var font = t.FontAt(14, scale);
             string shown = Caps(t, label);
             float w = g.MeasureString(shown, font).Width + 24 * scale;
-            hits[index] = new RectangleF(r.X + (r.Width - w) / 2, r.Y, w, r.Height);
+            hits[index] = OnPixels(new RectangleF(r.X + (r.Width - w) / 2, r.Y, w, r.Height));
             DrawButton(g, hits[index], shown, font, lit, t, scale, down: 1 * scale); // 1px down: VT323 sits high in its line
         });
 
@@ -896,7 +896,7 @@ internal static partial class OverlayPainter
             DrawDashes(g, r.X, r.Right, top + into, t.Dim, scale);
             if (lineUnder) DrawDashes(g, r.X, r.Right, bottom - into - thick, t.Dim, scale);
             line.Draw(g, button);
-            var at = RectangleF.Inflate(button, 3 * scale, 0);
+            var at = OnPixels(RectangleF.Inflate(button, 3 * scale, 0));
             if (lit) DrawHoverLift(g, at, 1, scale);
             placed(at);
         });
@@ -1860,6 +1860,10 @@ internal static partial class OverlayPainter
     /// <summary>A button's height in whole pixels: on half a pixel, its bottom edge would look unlike its top one.</summary>
     private static float ButtonRow(float scale) => MathF.Round(PopupButtonHeight * scale);
 
+    /// <summary><paramref name="r"/> with every edge on a whole pixel, so opposite edges look alike.</summary>
+    private static RectangleF OnPixels(RectangleF r) =>
+        RectangleF.FromLTRB(MathF.Round(r.Left), MathF.Round(r.Top), MathF.Round(r.Right), MathF.Round(r.Bottom));
+
     /// <summary>
     /// A pop-up in the panel's look: the panel's title bar (with the version, no buttons), a
     /// <paramref name="title"/> in <paramref name="titleColor"/>, the <paramref name="text"/>, and the
@@ -1888,7 +1892,7 @@ internal static partial class OverlayPainter
                 float x = r.X + (r.Width - widths.Sum() - PopupButtonGap * scale * (widths.Length - 1)) / 2;
                 for (int i = 0; i < shown.Length; i++)
                 {
-                    hits[i] = new RectangleF(x, r.Y, widths[i], r.Height);
+                    hits[i] = OnPixels(new RectangleF(x, r.Y, widths[i], r.Height));
                     x += widths[i] + PopupButtonGap * scale;
                     // The hovered button is filled; 1px down: VT323 sits high in its line.
                     DrawButton(g, hits[i], shown[i], fonts.Body, hover == i, t, scale, down: 1 * scale);
@@ -1931,7 +1935,7 @@ internal static partial class OverlayPainter
                 float x = r.X + (r.Width - widths.Sum() - PopupButtonGap * scale) / 2;
                 for (int i = 0; i < labels.Length; i++)
                 {
-                    hits[i] = new RectangleF(x, r.Y, widths[i], r.Height);
+                    hits[i] = OnPixels(new RectangleF(x, r.Y, widths[i], r.Height));
                     x += widths[i] + PopupButtonGap * scale;
                     DrawButton(g, hits[i], labels[i], fonts.Body, hover == i, t, scale, down: 1 * scale);
                 }
@@ -2133,11 +2137,14 @@ internal static partial class OverlayPainter
             // The title bar's minimize button, like the panel's: down to a tab, which opens it again.
             // At the panel's size, like the rest of the title bar, in the same corner of the zoomed frame.
             float ts = scale / zoom, edge = (t.HasFrame ? FrameInset : 0) + Padding, size = MathF.Round(ButtonSize * ts);
+            var offset = g.PixelOffsetMode;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality; // like the panel's own buttons and the highlight, or they sit half a pixel apart
             hits[minimize] = new RectangleF(MathF.Round(image.Size.Width - edge * scale - size), MathF.Round(edge * scale), size, size); // whole pixels: every edge alike
             using (var font = t.FontAt(12, ts)) DrawButton(g, hits[minimize], "_", font, false, t, ts); // unlit under the mouse, like the panel's [_]
             // The [i] button left of it, lit while its page is up; the i's dot sits high in VT323: down a touch, like the panel's.
             hits[info] = hits[minimize] with { X = MathF.Round(hits[minimize].X - size - ButtonGap * ts) };
             using (var font = t.FontAt(12, ts)) DrawButton(g, hits[info], PanelImage.BackKey, font, view.Info, t, ts, down: 2 * ts);
+            g.PixelOffsetMode = offset;
             if (hovered >= 0 && tipNear is { } near)
             {
                 var bounds = RectangleF.Inflate(new RectangleF(PointF.Empty, image.Size), -(inset + pad), -(inset + pad));
@@ -2164,7 +2171,7 @@ internal static partial class OverlayPainter
             // Three sizes of heading, all bigger than the text: the page's title, its two sections (set
             // out like the panel's info view, a line between them), and what each section explains.
             Font title = fonts.Head, label = fonts.Body;
-            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Spacer(4 * size) };
+            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Spacer(2 * size), Divider(t, size) };
             void Point(string term, params Row[] what)
             {
                 rows.Add(TextRow(Caps(t, term), label, InfoLabelColor(t)));
