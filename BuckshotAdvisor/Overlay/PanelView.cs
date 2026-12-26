@@ -38,7 +38,7 @@ internal readonly record struct PanelView(bool Expanded = false, bool Info = fal
 
     /// <summary>
     /// Set by the form while cheat mode is off but the shells it showed still count: a small red line
-    /// at the bottom of the advice or status says so.
+    /// under the advice or status, above any achievement notes, says so.
     /// </summary>
     public bool ShellsSeen { get; init; }
 

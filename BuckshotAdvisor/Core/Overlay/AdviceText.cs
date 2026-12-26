@@ -165,7 +165,7 @@ public static class AdviceText
     /// <summary>The cheat switch on the board behind the panel: its title, by what flipping it does.</summary>
     public static string CheatSwitchTitle(bool on) => on ? "Disable cheat mode" : "Enable cheat mode";
 
-    /// <summary>At the bottom of the panel while cheat mode is off but the shells it showed still count.</summary>
+    /// <summary>Under the advice or status while cheat mode is off but the shells it showed still count.</summary>
     public const string ShellsSeenMark = "Shells seen: still counts as cheat mode";
 
     /// <summary>What cheat mode does, in brackets under the switch's title.</summary>

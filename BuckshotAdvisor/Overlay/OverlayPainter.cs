@@ -354,6 +354,7 @@ internal static partial class OverlayPainter
         // Blind without cheat mode: no colours either, every shell a "?". Cheat mode keeps them.
         if (c.Shells.Count > 0) rows.Add(ShellRow(c.Shells, view.Blind && !t.IsRigged, view.Blind || c.CountLine.Length == 0 ? null : $"- {c.CountLine}", t, fonts, scale, tips));
         if (!view.Blind) rows.Add(TextRow(c.ShellLine, fonts.Body, t.Text));
+        if (view.ShellsSeen) rows.AddRange(ShellsSeenRows(fonts, t, scale));
         // The notes: last in the compact view; expanded, above the moves that aren't advice.
         rows.AddRange(NoteRows(c.Notes, fonts, t, scale, inner));
         // Expanded: the alternative moves and what each would give.
@@ -369,13 +370,12 @@ internal static partial class OverlayPainter
                 rows.Add(WrappedSplitRow(c.Alternatives[i].Move, c.Alternatives[i].WinPercent + " win", fonts.Body, t.Dim, t.Text, inner));
             }
         }
-        if (view.ShellsSeen) rows.AddRange(ShellsSeenRows(fonts, t, scale));
         return WithTips(Compose(rows, view, CompactWidth(t), t, scale, bolts), tips);
     }
 
-    /// <summary>The small red line at the very bottom (see <see cref="PanelView.ShellsSeen"/>): nothing above it moves.</summary>
+    /// <summary>The small red line under the advice or status, above any achievement notes and in their size (see <see cref="PanelView.ShellsSeen"/>).</summary>
     private static Row[] ShellsSeenRows(Fonts fonts, OverlayTheme t, float scale) =>
-        [Spacer(2 * scale), TextRow(Caps(t, AdviceText.ShellsSeenMark), fonts.Count, OverlayTheme.CheatRed)];
+        [Spacer(2 * scale), TextRow(Caps(t, AdviceText.ShellsSeenMark), fonts.Tiny, OverlayTheme.CheatRed)];
 
     private static PanelImage WithTips(PanelImage image, List<HoverSpot> tips) =>
         tips.Count == 0 ? image : new PanelImage(image.Content, image.Tab, image.Bolts) { Tips = [.. image.Tips, .. tips] };
@@ -477,8 +477,8 @@ internal static partial class OverlayPainter
         if (waiverName != null) { rows.Add(Spacer(8 * scale)); rows.Add(WaiverRow(waiverName, t, scale, fx)); }
         // The thanks line and the notes, then the stats button.
         if (thanks != null) { rows.Add(Spacer(12 * scale)); rows.Add(ThanksRow(thanks, fonts.Tiny, t, fx)); }
-        rows.AddRange(NoteRows(notes, fonts, t, scale, inner));
         if (view.ShellsSeen) rows.AddRange(ShellsSeenRows(fonts, t, scale));
+        rows.AddRange(NoteRows(notes, fonts, t, scale, inner));
         if (offer)
         {
             rows.Add(Spacer(12 * scale));
@@ -3417,7 +3417,7 @@ internal static partial class OverlayPainter
         public Font Small { get; }
         /// <summary>The cheat mode counts: the recap's line and the one beside the stats trace's label.</summary>
         public Font Count { get; }
-        /// <summary>The size of the version label: the achievement notes.</summary>
+        /// <summary>The size of the version label: the achievement notes and the shells seen line.</summary>
         public Font Tiny { get; }
 
         public Fonts(OverlayTheme t, float scale)
