@@ -845,16 +845,22 @@ internal static partial class OverlayPainter
     private static Color InfoLabelColor(OverlayTheme t) => Blend(t.Dim, t.Text, 0.6f);
 
     /// <summary>A section's heading in an info view, a size up from the lines under it, over a dashed line as long as it is (very faint, or as
-    /// bright as a <see cref="Divider"/> with <paramref name="bright"/>), then a little room.</summary>
+    /// bright as a <see cref="Divider"/> with <paramref name="bright"/>, which also gives the heading a faint bloom), then a little room.</summary>
     private static void AddInfoHeading(List<Row> rows, string text, Font font, OverlayTheme t, float scale, bool bright = false)
     {
         string caps = Caps(t, text);
         float h = font.GetHeight(96f), width = MeasureWidth(caps, font);
         rows.Add(new(h + 3 * scale, (g, r) =>
         {
-            using (var brush = new SolidBrush(t.Text)) Text(g, caps, font, brush, new RectangleF(r.X, r.Y, r.Width, h), OneLine);
-            if (bright) DrawDashes(g, r.X, r.X + width, MathF.Round(r.Y + h), t.Dim, scale);
-            else DrawDashedLine(g, r.X, r.X + width, MathF.Round(r.Y + h) + 0.5f, 55, scale); // the scroll fade's line
+            var at = new RectangleF(r.X, r.Y, r.Width, h);
+            if (bright)
+            {
+                DrawBloomed(g, caps, font, t.Text, at, OneLine, scale, TitleBloom);
+                DrawDashes(g, r.X, r.X + width, MathF.Round(r.Y + h), t.Dim, scale);
+                return;
+            }
+            using (var brush = new SolidBrush(t.Text)) Text(g, caps, font, brush, at, OneLine);
+            DrawDashedLine(g, r.X, r.X + width, MathF.Round(r.Y + h) + 0.5f, 55, scale); // the scroll fade's line
         }));
         rows.Add(Spacer(4 * scale));
     }
@@ -998,6 +1004,7 @@ internal static partial class OverlayPainter
     // The go-back line's words: their brightness against the key's 255, and their bloom against the version's check mark.
     private const int BackLineAlpha = 230;
     private const float BackLineBloom = 0.4f;
+    private const float TitleBloom = BackLineBloom / 2; // an info page's title: half of that
 
     /// <summary>A hotkey's line: its keys on the left, what it does dim on the right.</summary>
     private static Row HotkeyRow(string keys, string what, Font font, OverlayTheme t) =>
@@ -2217,7 +2224,7 @@ internal static partial class OverlayPainter
         // Where the buttons show stops this far in from each side, leaving room for the dashed line
         // beside a side with buttons out of sight; it reaches as far above and below as the frame does.
         float side = 3 * scale, reach = (FrameOut + 1) * scale;
-        float[] widths = inks.Select(ink => ink.Width + 2 * pad).ToArray();
+        float[] widths = inks.Select(ink => MathF.Round(ink.Width + 2 * pad)).ToArray();
         float whole = widths.Sum() + gap * (games - 1) + 2 * inset;
         float maxScroll = Math.Max(0, whole - (width - 2 * side));
         view.GameScroll = Math.Clamp(view.GameScroll, 0, maxScroll);
@@ -2247,7 +2254,7 @@ internal static partial class OverlayPainter
             float x = sight.X + inset - scrolled;
             for (int i = 0; i < games; i++)
             {
-                var box = new RectangleF(x, top, widths[i], height);
+                var box = new RectangleF(MathF.Round(x), top, widths[i], height); // whole pixels: every edge alike
                 // How lit: the one on show, eased in as the one before eases out (GameLight).
                 float on = i == view.Game ? view.GameLight : i == view.LastGame && view.GameLight < 1 ? 1 - view.GameLight : 0;
                 using (var path = Rounded(box, 3 * scale))
