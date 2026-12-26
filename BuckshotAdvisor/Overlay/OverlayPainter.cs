@@ -492,7 +492,7 @@ internal static partial class OverlayPainter
     /// <paramref name="lit"/>. Its place on the bitmap goes into <paramref name="hits"/> at <paramref name="index"/>.
     /// </summary>
     private static Row PanelButtonRow(string label, bool lit, RectangleF[] hits, int index, OverlayTheme t, float scale) =>
-        new(PopupButtonHeight * scale, (g, r) =>
+        new(ButtonRow(scale), (g, r) =>
         {
             // The button's text, padded on both sides and centred in the row.
             using var font = t.FontAt(14, scale);
@@ -821,15 +821,11 @@ internal static partial class OverlayPainter
             rows.Add(Clickable(keys, row)); // the mode key's switch stays its own button, see OverlayForm
         }
         rows.Add(Spacer(5 * scale));
-        rows.Add(Divider(t, scale));
-        // Centred between the two lines (or the line and the bottom), with the gap a heading has under
-        // a line above and below it. The i stays lower case, the same letter as on the [i] button.
         // The line is a button too, lit under the mouse like the hotkeys.
-        rows.Add(Clickable(PanelImage.BackKey, BackLine(fonts.Body, t, scale)));
+        rows.Add(BackBlock(fonts.Body, t, scale, lineUnder: t.HasFrame, at => hotkeyLines.Add((PanelImage.BackKey, at))));
         if (t.HasFrame)
         {
             // The easter egg's only clue, set apart at the very bottom.
-            rows.Add(Divider(t, scale));
             rows.Add(ItalicParagraph(AdviceText.ScrewsHint, fonts.Small, t.Dim, inner, centered: true));
         }
         var image = Compose(rows, view, InfoWidth, t, scale);
@@ -882,9 +878,29 @@ internal static partial class OverlayPainter
         },
     };
 
-    /// <summary>An info view's "Press i again to go back" line.</summary>
-    private static Row BackLine(Font font, OverlayTheme t, float scale) =>
-        BackRow(Caps(t, "Press "), PanelImage.BackKey, Caps(t, " again to go back"), font, t.Text, Ink("H", font).Top, scale);
+    /// <summary>
+    /// An info view's "Press i again to go back" line, a button, with a dashed line over it and, with
+    /// <paramref name="lineUnder"/>, one under it. The same as a <see cref="Divider"/> on either side of it, but
+    /// laid out in whole pixels as one: the line under is the exact mirror of
+    /// the one over, so the gaps look the same. The i stays lower case, the same letter as on the [i] button.
+    /// Where the button went goes to <paramref name="placed"/>; it is drawn <paramref name="lit"/> or not.
+    /// </summary>
+    private static Row BackBlock(Font font, OverlayTheme t, float scale, bool lineUnder, Action<RectangleF> placed, bool lit = false)
+    {
+        var line = BackRow(Caps(t, "Press "), PanelImage.BackKey, Caps(t, " again to go back"), font, t.Text, MathF.Round(Ink("H", font).Top), scale);
+        float thick = DashThick(scale), room = MathF.Round(8 * scale), into = MathF.Round((room - thick) / 2), height = MathF.Ceiling(line.Height);
+        return new(room + height + (lineUnder ? room : 0), (g, r) =>
+        {
+            float top = MathF.Round(r.Y), bottom = top + 2 * room + height;
+            var button = new RectangleF(r.X, top + room, r.Width, height);
+            DrawDashes(g, r.X, r.Right, top + into, t.Dim, scale);
+            if (lineUnder) DrawDashes(g, r.X, r.Right, bottom - into - thick, t.Dim, scale);
+            line.Draw(g, button);
+            var at = RectangleF.Inflate(button, 3 * scale, 0);
+            if (lit) DrawHoverLift(g, at, 1, scale);
+            placed(at);
+        });
+    }
 
     /// <summary>
     /// The minimized panel: a small tab that opens it again when clicked (all of it is the button).
@@ -931,14 +947,14 @@ internal static partial class OverlayPainter
     public static RectangleF ButtonRect(PanelButton button, int bitmapWidth, OverlayTheme t, float scale)
     {
         // Buttons sit in a row in the top right, inside the frame.
-        float inset = t.HasFrame ? FrameInset * scale : 0, pad = Padding * scale, size = ButtonSize * scale;
+        float inset = t.HasFrame ? FrameInset * scale : 0, pad = Padding * scale, size = MathF.Round(ButtonSize * scale); // whole pixels: every edge alike
         float right = bitmapWidth - inset - pad, top = inset + pad;
         // Position from the right: minimize, expand, blind, mute, then info.
         int fromRight = button switch { PanelButton.Minimize => 0, PanelButton.Expand => 1, PanelButton.Blind => 2, PanelButton.Mute => 3, _ => 4 };
         float gap = ButtonGap * scale;
         // [i] stands apart on the left: a gap, the divider line, a gap, then the others.
         float apart = button == PanelButton.Info ? (2 * DividerGap + DividerWidth) * scale - gap : 0;
-        return new RectangleF(right - size - fromRight * (size + gap) - apart, top, size, size);
+        return new RectangleF(MathF.Round(right - size - fromRight * (size + gap) - apart), MathF.Round(top), size, size);
     }
 
     private const float ButtonGap = 5, DividerWidth = 1, DividerGap = 4;
@@ -1589,7 +1605,12 @@ internal static partial class OverlayPainter
         if (amount <= 0 || r.IsEmpty) return;
         using var path = Rounded(r, 3 * scale);
         using var lit = new SolidBrush(Color.FromArgb(Math.Clamp((int)(GlowLift * amount), 0, 255), Theme.Text));
+        // Drawn the way the button itself is (CanvasGraphics), whatever the caller's graphics is set to:
+        // unsmoothed, the bottom corners come out squarer than the top ones, as if a line were missing.
+        var (smoothing, offset) = (g.SmoothingMode, g.PixelOffsetMode);
+        (g.SmoothingMode, g.PixelOffsetMode) = (SmoothingMode.AntiAlias, PixelOffsetMode.HighQuality);
         g.FillPath(lit, path);
+        (g.SmoothingMode, g.PixelOffsetMode) = (smoothing, offset);
     }
 
     private static readonly (float Width, int Alpha)[] ButtonBloomHalos = [(7f, 40), (4f, 70), (1.6f, 150)];
@@ -1634,10 +1655,20 @@ internal static partial class OverlayPainter
     private static Row Divider(OverlayTheme t, float scale) => new(8 * scale, (g, r) =>
     {
         // A dashed line across the middle of the row.
-        using var pen = new Pen(t.Dim, 1 * scale) { DashPattern = [3, 2] };
-        float y = r.Y + r.Height / 2;
-        g.DrawLine(pen, r.X, y, r.Right, y);
+        DrawDashes(g, r.X, r.Right, MathF.Round(r.Y + (r.Height - DashThick(scale)) / 2), t.Dim, scale);
     });
+
+    /// <summary>How thick a dashed line is: whole pixels, so it isn't smeared over a row more than it needs.</summary>
+    private static float DashThick(float scale) => Math.Max(1, MathF.Round(scale));
+
+    /// <summary>A dashed line across, its top edge at <paramref name="top"/> (a whole pixel): three long, two apart.</summary>
+    private static void DrawDashes(Graphics g, float left, float right, float top, Color color, float scale)
+    {
+        float thick = DashThick(scale);
+        using var brush = new SolidBrush(color);
+        for (float x = MathF.Round(left); x < right; x += 5 * thick)
+            g.FillRectangle(brush, x, top, Math.Min(3 * thick, right - x), thick);
+    }
 
     /// <summary>"73%" big in the outlook colour, with "WIN" and how sure the number is beside it.</summary>
     private static Row WinRow(AdviceCard c, OverlayTheme t, Fonts f, float scale)
@@ -1826,6 +1857,9 @@ internal static partial class OverlayPainter
 
     private const float PopupWidth = 300, PopupButtonHeight = 22, PopupButtonGap = 10;
 
+    /// <summary>A button's height in whole pixels: on half a pixel, its bottom edge would look unlike its top one.</summary>
+    private static float ButtonRow(float scale) => MathF.Round(PopupButtonHeight * scale);
+
     /// <summary>
     /// A pop-up in the panel's look: the panel's title bar (with the version, no buttons), a
     /// <paramref name="title"/> in <paramref name="titleColor"/>, the <paramref name="text"/>, and the
@@ -1847,7 +1881,7 @@ internal static partial class OverlayPainter
             PromptParagraph(Shout(t, text), fonts.Body, t.Text, inner),
             Spacer(12 * scale),
             // The buttons, drawn like the title bar's buttons: lit (filled) under the mouse.
-            new(PopupButtonHeight * scale, (g, r) =>
+            new(ButtonRow(scale), (g, r) =>
             {
                 var widths = shown.Select(l => g.MeasureString(l, fonts.Body).Width + 24 * scale).ToArray();
                 // Centre the buttons as a group.
@@ -1891,7 +1925,7 @@ internal static partial class OverlayPainter
             Spacer(4 * scale),
             NoteRow(Caps(t, AdviceText.CloseAdvisorNote), fonts.Small, t, InnerWidth(PopupWidth, t, scale), scale),
             Spacer(12 * scale),
-            new(PopupButtonHeight * scale, (g, r) =>
+            new(ButtonRow(scale), (g, r) =>
             {
                 var widths = labels.Select(l => g.MeasureString(l, fonts.Body).Width + 24 * scale).ToArray();
                 float x = r.X + (r.Width - widths.Sum() - PopupButtonGap * scale) / 2;
@@ -2009,7 +2043,7 @@ internal static partial class OverlayPainter
         // Everything but the table's lines, then as many lines as the window has room for.
         float above = frame + TitleHeight * scale / zoom + (gameRow is { } g0 ? g0.Height + GameStripGap * scale : 0) + fonts.Head.GetHeight(96f) + fonts.Small.GetHeight(96f)
             + 6 * scale + TraceHeight * scale + 14 * scale + rowH + 4 * scale;
-        float footer = 10 * scale + PopupButtonHeight * scale;
+        float footer = 10 * scale + ButtonRow(scale);
         int Fit(float height) => Math.Max(3, (int)((height - above - footer) / rowH));
         // How many table lines fit, shorter or taller.
         int shortFit = Math.Min(StatsShortRows, Fit(room.Height)); // shorter: the trace and a glimpse of the table
@@ -2098,11 +2132,11 @@ internal static partial class OverlayPainter
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             // The title bar's minimize button, like the panel's: down to a tab, which opens it again.
             // At the panel's size, like the rest of the title bar, in the same corner of the zoomed frame.
-            float ts = scale / zoom, edge = (t.HasFrame ? FrameInset : 0) + Padding, size = ButtonSize * ts;
-            hits[minimize] = new RectangleF(image.Size.Width - edge * scale - size, edge * scale, size, size);
+            float ts = scale / zoom, edge = (t.HasFrame ? FrameInset : 0) + Padding, size = MathF.Round(ButtonSize * ts);
+            hits[minimize] = new RectangleF(MathF.Round(image.Size.Width - edge * scale - size), MathF.Round(edge * scale), size, size); // whole pixels: every edge alike
             using (var font = t.FontAt(12, ts)) DrawButton(g, hits[minimize], "_", font, false, t, ts); // unlit under the mouse, like the panel's [_]
             // The [i] button left of it, lit while its page is up; the i's dot sits high in VT323: down a touch, like the panel's.
-            hits[info] = hits[minimize] with { X = hits[minimize].X - size - ButtonGap * ts };
+            hits[info] = hits[minimize] with { X = MathF.Round(hits[minimize].X - size - ButtonGap * ts) };
             using (var font = t.FontAt(12, ts)) DrawButton(g, hits[info], PanelImage.BackKey, font, view.Info, t, ts, down: 2 * ts);
             if (hovered >= 0 && tipNear is { } near)
             {
@@ -2144,20 +2178,11 @@ internal static partial class OverlayPainter
             rows.Add(Divider(t, size));
             AddInfoHeading(rows, AdviceText.StatsTableTitle, section, t, size);
             foreach (var (term, text) in AdviceText.StatsColumnsHelp) Point(term, DrawnParagraph(text, fonts.Small, t.Dim, width));
-            float lineScale = size;
-            var back = BackLine(fonts.Body, t, size);
-            Row[] end = [Divider(t, size), ClickableRow(back with
-            {
-                Draw = (g, r) =>
-                {
-                    back.Draw(g, r);
-                    if (backLit) DrawHoverLift(g, RectangleF.Inflate(r, 3 * lineScale, 0), 1, lineScale);
-                },
-            }, size, backAt), Divider(t, size)];
-            float spare = height - rows.Sum(r => r.Height) - end.Sum(r => r.Height);
+            var end = BackBlock(fonts.Body, t, size, lineUnder: true, backAt, backLit);
+            float spare = height - rows.Sum(r => r.Height) - end.Height;
             if (spare < height - most && size > scale / 2) continue; // too tall for the screen
             if (spare > 0) rows.Add(Spacer(spare));
-            rows.AddRange(end);
+            rows.Add(end);
             return rows;
         }
     }
@@ -2177,7 +2202,7 @@ internal static partial class OverlayPainter
         var inks = names.Select(name => Ink(name, font)).ToArray();
         // Only one game is framed at a time, so the gap only needs room for one frame (and two pixels more); the strip is
         // inset by as much at each end, so the frame isn't cut off there, scrolled all the way or not.
-        float pad = 6 * scale, inset = (FrameOut + 1) * scale, gap = inset + 2 * scale, height = Ink("H", font).Height + 8 * scale;
+        float pad = 6 * scale, inset = (FrameOut + 1) * scale, gap = inset + 2 * scale, height = MathF.Round(Ink("H", font).Height + 8 * scale);
         // Where the buttons show stops this far in from each side, leaving room for the dashed line
         // beside a side with buttons out of sight; it reaches as far above and below as the frame does.
         float side = 3 * scale, reach = (FrameOut + 1) * scale;
