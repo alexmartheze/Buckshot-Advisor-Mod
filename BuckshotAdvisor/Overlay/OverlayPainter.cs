@@ -2171,7 +2171,7 @@ internal static partial class OverlayPainter
             // Three sizes of heading, all bigger than the text: the page's title, its two sections (set
             // out like the panel's info view, a line between them), and what each section explains.
             Font title = fonts.Head, label = fonts.Body;
-            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Spacer(2 * size), Divider(t, size) };
+            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Divider(t, size) };
             void Point(string term, params Row[] what)
             {
                 rows.Add(TextRow(Caps(t, term), label, InfoLabelColor(t)));
