@@ -152,7 +152,7 @@ internal sealed class OverlayForm : LayeredForm, IAdviceSink
     private readonly OverlayTheme _baseTheme = OverlayPainter.Theme; // the look with cheat mode off
     private HatchStage? _stage;
     private bool _cheat;
-    private bool _shellsSeen; // cheat mode showed this load's shells: moves still count as cheat mode once it's off
+    private bool _shellsSeen; // cheat mode showed this load's shells: the panel says so once it's off
     private float _leverFrom;      // the switch's position when it was flipped (1: was on)
     private bool _puttingBack;     // the put-back button, not the switch: the mode stays as it is
     private bool _putBackHeld;     // the put-back button is held down: its cap stays in until let go

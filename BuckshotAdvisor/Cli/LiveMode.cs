@@ -36,8 +36,8 @@ public sealed class LiveMode(IAdviceSink sink)
     private KnowledgeTracker _tracker = new();                  // what the player can see
     private KnowledgeTracker _cheatTracker = new(cheat: true);  // the same, plus the real shell order
     private bool _cheat;            // cheat mode is on: advise from _cheatTracker
-    private bool _shellsSeen;       // cheat mode showed this load's shells: its moves count as cheat mode even once it's off
-    private bool _shellsSeenShown;  // the panel was told that they still count (see ShowShellsSeen)
+    private bool _shellsSeen;       // cheat mode showed this load's shells: the stats mark the moves played once it's off
+    private bool _shellsSeenShown;  // the panel was told so (see ShowShellsSeen)
     private int? _bridgeVersion;    // the protocol the game's bridge said hello with (null: no hello yet)
     private readonly AchievementWatch _achievements = new(); // Steam's answers, and what the notes go by
     // The last "shells don't add up" reason shown, so it's shown once.
@@ -147,7 +147,7 @@ public sealed class LiveMode(IAdviceSink sink)
             bool told = SendToGame(new CheatMessage(on));
             ShowShellsSeen();
             sink.ShowCheat(on);
-            _recap.OnCheat(on || _shellsSeen);
+            _recap.OnCheat(on, _shellsSeen);
             _lastProblem = Active.OutOfSyncReason;
             _redoOnOrder = false;
             // The game's bridge is older than cheat mode.
@@ -167,7 +167,9 @@ public sealed class LiveMode(IAdviceSink sink)
     /// </summary>
     private void NoteShellsSeen(GameState state)
     {
-        if (_cheat && !state.Known.Take(state.Remaining).Contains(ShellKnowledge.Unknown) && !KnowsShellsFairly()) _shellsSeen = true;
+        if (_shellsSeen || !_cheat || state.Known.Take(state.Remaining).Contains(ShellKnowledge.Unknown) || KnowsShellsFairly()) return;
+        _shellsSeen = true;
+        _recap.OnCheat(_cheat, _shellsSeen);
     }
 
     /// <summary>
@@ -183,7 +185,7 @@ public sealed class LiveMode(IAdviceSink sink)
     }
 
     /// <summary>
-    /// Tells the panel whether the shells seen in cheat mode still count, for its mark. Only while a load
+    /// Tells the panel whether cheat mode has shown the shells left, for its mark. Only while a load
     /// is being played: not between loads, nor once the match is over.
     /// </summary>
     private void ShowShellsSeen()
@@ -620,7 +622,7 @@ public sealed class LiveMode(IAdviceSink sink)
         if (!(replayed && _replaySeenBefore)) _recap.OnAction(message);
         _tracker.Apply(message);
         _cheatTracker.Apply(message);
-        // Every shell left worked out fairly: the look in cheat mode no longer counts for the next moves.
+        // Every shell left worked out fairly: the next moves are no longer marked as shells seen.
         if (_shellsSeen && KnowsShellsFairly())
         {
             _shellsSeen = false;

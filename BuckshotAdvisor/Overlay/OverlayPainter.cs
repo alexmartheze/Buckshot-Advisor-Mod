@@ -2266,19 +2266,22 @@ internal static partial class OverlayPainter
     /// <returns>The space the keys take, for the trace's high mark to keep clear of (empty when there are none).</returns>
     private static RectangleF DrawTraceKeys(Graphics g, float right, float y, IReadOnlyList<MoveStat> moves, OverlayTheme t, Fonts fonts, float scale)
     {
-        bool anyBlind = moves.Any(m => m.Blind), anyCheat = moves.Any(m => m.Cheat);
-        if (!anyBlind && !anyCheat) return RectangleF.Empty;
+        bool anyBlind = moves.Any(m => m.Blind), anyCheat = moves.Any(m => m.Cheat), anySeen = moves.Any(m => m.Seen);
+        if (!anyBlind && !anyCheat && !anySeen) return RectangleF.Empty;
         float sw = 10 * scale, kx = right, gap = MathF.Round(scale), barH = MathF.Round(2 * scale);
         float sy = MathF.Round(y + CapMiddle(fonts.Small) - sw / 2); // whole pixels: crisp edges, clean 1px gaps
-        if (anyCheat)
+        // Cheat mode, then left of it the shells it showed: the same key without the tint, just the bar.
+        if (anyCheat) RedKey(AdviceText.CheatLabel, tinted: true);
+        if (anySeen) RedKey(AdviceText.SeenLabel, tinted: false);
+        void RedKey(string label, bool tinted)
         {
-            string key = Caps(t, AdviceText.CheatLabel);
+            string key = Caps(t, label);
             kx -= g.MeasureString(key, fonts.Small).Width;
             using (var keyInk = new SolidBrush(OverlayTheme.CheatRed)) Text(g, key, fonts.Small, keyInk, kx, y);
             using var keyBand = new SolidBrush(Color.FromArgb(60, OverlayTheme.CheatRed));
             using var redBar = new SolidBrush(Color.FromArgb(230, OverlayTheme.CheatRed));
             float bx = MathF.Round(kx - sw - 4 * scale), by = sy - MathF.Round(2 * scale);
-            g.FillRectangle(keyBand, bx, by, sw, sw);
+            if (tinted) g.FillRectangle(keyBand, bx, by, sw, sw);
             g.FillRectangle(redBar, bx, by + sw + gap, sw, barH);
             kx -= sw + 4 * scale + 14 * scale;
         }
@@ -2294,7 +2297,7 @@ internal static partial class OverlayPainter
             g.FillRectangle(bar, bx, by - gap - barH, sw, barH);
             kx = bx;
         }
-        else kx += 14 * scale; // the cheat key alone: back to its box's left edge
+        else kx += 14 * scale; // the red keys alone: back to its box's left edge
         return RectangleF.FromLTRB(kx, y - 4 * scale, right, y + fonts.Small.GetHeight(96f) + 2 * scale);
     }
 
@@ -2310,7 +2313,7 @@ internal static partial class OverlayPainter
         float widest = 0;
         foreach (var m in moves)
         {
-            string you = FollowedLine(m, t) + (m.Cheat ? " · " + Caps(t, AdviceText.CheatLabel) : "");
+            string you = FollowedLine(m, t) + (CheatWord(m, t) is { } word ? " · " + word : "");
             widest = Math.Max(widest, g.MeasureString(Caps(t, m.Advice), fonts.Body, PointF.Empty, OneLine).Width);
             widest = Math.Max(widest, g.MeasureString(you, fonts.Small, PointF.Empty, OneLine).Width);
             widest = Math.Max(widest, g.MeasureString(Caps(t, AdviceText.ChanceStep(m.Before, m.After)), fonts.Small, PointF.Empty, OneLine).Width);
@@ -2318,6 +2321,10 @@ internal static partial class OverlayPainter
         }
         return Math.Max(MoveTipWidth * scale, MathF.Ceiling(widest) + 2 * 8 * scale + 2 * scale); // its padding each side, and a hair to spare
     }
+
+    /// <summary>"Cheat mode", or "Shells seen" with it off but its shells known, for the move box; null for neither.</summary>
+    private static string? CheatWord(MoveStat m, OverlayTheme t) =>
+        m.Cheat ? Caps(t, AdviceText.CheatLabel) : m.Seen ? Caps(t, AdviceText.SeenLabel) : null;
 
     /// <summary>"Followed" or "Ignored · Blind mode", for the move box; cheat mode comes after it, in its own colour.</summary>
     private static string FollowedLine(MoveStat m, OverlayTheme t) =>
@@ -2338,7 +2345,7 @@ internal static partial class OverlayPainter
         string advice = Caps(t, m.Advice);
         string chance = Caps(t, AdviceText.ChanceStep(m.Before, m.After));
         string you = FollowedLine(m, t);
-        string? cheat = m.Cheat ? Caps(t, AdviceText.CheatLabel) : null; // after it and a dot, in cheat mode's red
+        string? cheat = CheatWord(m, t); // after it and a dot, in cheat mode's red
         bool lucky = m.Luck is { Length: > 0 }; // on a line of its own: beside the rest it ran out of room
         float adviceH = (float)Math.Ceiling(g.MeasureString(advice, fonts.Body, (int)inner).Height);
         // Height: heading, advice, chance, followed, and luck if any.
@@ -2558,11 +2565,12 @@ internal static partial class OverlayPainter
         }
         // Moves played in blind mode: their stretch of the trace is tinted, with a bar along the top.
         // Moves played with cheat mode on: tinted red, with a red bar along the bottom. A move with
+        // Cheat mode off but its shells seen: just the red bar. A move with
         // both has blind's tint on the top half and cheat's on the bottom, split at the 50% line.
         // The tints go over the grid: inside blind's, the grid is drawn again in its brighter green,
         // so it shows as much there as under cheat's red. Their keys go in the top right corner.
-        bool anyBlind = stats.Moves.Any(m => m.Blind), anyCheat = stats.Moves.Any(m => m.Cheat);
-        if (anyBlind || anyCheat)
+        bool anyBlind = stats.Moves.Any(m => m.Blind), anyRed = stats.Moves.Any(m => m.Cheat || m.Seen);
+        if (anyBlind || anyRed)
         {
             using var band = new SolidBrush(Color.FromArgb(26, t.Text));
             using var bar = new SolidBrush(Color.FromArgb(200, t.Text)); // the bright text colour, about as strong as cheat's red bar
@@ -2591,6 +2599,9 @@ internal static partial class OverlayPainter
                 {
                     float top = m.Blind ? mid : plot.Top;
                     g.FillRectangle(redBand, x0, top, x1 - x0, plot.Bottom - top);
+                }
+                if (m.Cheat || m.Seen)
+                {
                     g.FillRectangle(redBar, x0, MathF.Round(plot.Bottom + 1 * scale), x1 - x0, MathF.Round(2 * scale));
                 }
             }

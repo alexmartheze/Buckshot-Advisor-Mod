@@ -165,8 +165,8 @@ public static class AdviceText
     /// <summary>The cheat switch on the board behind the panel: its title, by what flipping it does.</summary>
     public static string CheatSwitchTitle(bool on) => on ? "Disable cheat mode" : "Enable cheat mode";
 
-    /// <summary>Under the advice or status while cheat mode is off but the shells it showed still count.</summary>
-    public const string ShellsSeenMark = "Shells seen: still counts as cheat mode";
+    /// <summary>Under the advice or status while cheat mode is off but has shown the shells still in the gun.</summary>
+    public const string ShellsSeenMark = "Shells seen in cheat mode";
 
     /// <summary>What cheat mode does, in brackets under the switch's title.</summary>
     public const string CheatSwitchWhat = "(The advisor also sees what the dealer knows: the real shells in the gun)";
@@ -243,14 +243,15 @@ public static class AdviceText
             + "It reaches 100% when you win a round and 0% when you lose one. A straight jump up or down after that is the next round starting. "
             + "The arrows mark the highest and lowest points, and the dot is where it ended. "
             + "Shaded parts were played in blind mode (a bar along the top) or cheat mode (red, a bar along the bottom). "
+            + "A red bar without the shading: cheat mode was off, but had already shown you the shells. "
             + "Point at a move, on the graph or in the table, to see its details."),
         ("#", "The move's number, in the order you played them."),
         ("Advice", "The best move at that point, as the advisor showed it."),
         ("You", "\"Followed\" means you played the advice. \"Ignored\" means you did something else."),
         ("Blind", "Ticked if blind mode hid the advice for that whole move. If you saw the advice first, it doesn't count."),
-        ("Cheat", "Ticked if you knew the shells from cheat mode: it was on for that move, or had shown them earlier in the same load and you hadn't worked them all out since."),
+        ("Cheat", "Ticked if cheat mode was on for that move."),
         ("Luck", "A shot that went a way it had a 30% chance or less of going. \"Lucky\" and \"Unlucky\" are your shots, \"Dealer lucky\" and \"Dealer unlucky\" are his. "
-            + "It doesn't count when the shooter could know the shell, like you in cheat mode."),
+            + "It doesn't count when the shooter could know the shell, like you in cheat mode or after it showed you the shells."),
         ("+/-", "How far your win chance moved by your next move, or by the end of the round. Green is up, red is down."),
     ];
 
@@ -268,6 +269,9 @@ public static class AdviceText
 
     /// <summary>In the stats: the move was played with cheat mode on (the trace's key, the move's box).</summary>
     public const string CheatLabel = "Cheat mode";
+
+    /// <summary>In the stats: cheat mode was off for the move, but had shown the load's shells (the trace's key, the move's box).</summary>
+    public const string SeenLabel = "Shells seen";
 
     /// <summary>How the end-of-match recap line starts: the panel wraps it without the hang's nudge.</summary>
     public const string RecapLead = "Recap: ";

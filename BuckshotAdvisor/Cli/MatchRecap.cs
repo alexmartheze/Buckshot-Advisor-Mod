@@ -16,7 +16,8 @@ public sealed class MatchRecap
     // Counts: advised moves, followed ones, and luck on both sides.
     private int _advised, _followed, _lucky, _unlucky, _dealerLucky, _dealerUnlucky;
     private int _cheated;  // advised moves played with cheat mode on
-    private bool _cheatOn; // cheat mode is on now, or showed this load's shells, for each move's line in the stats; it carries over to the next match
+    private bool _cheatOn; // cheat mode is on now, for each move's line in the stats; it carries over to the next match
+    private bool _shellsSeen; // cheat mode showed this load's shells, which counts for the moves played once it is off
     private bool _blind;   // blind mode is on now, for each move's line in the stats
     private bool _adviceSeen; // the advice for the move to come was on screen at some point: that move isn't blind
     private string _expectedLabel = ""; // the advice as the panel worded it
@@ -26,13 +27,13 @@ public sealed class MatchRecap
     private readonly List<int> _gameStarts = [];
 
     /// <summary>A move of <see cref="MatchStats"/> still being filled in: its After comes with the next advice or the round's end.</summary>
-    private sealed class Row(string advice, bool followed, double before, bool blind, bool cheat)
+    private sealed class Row(string advice, bool followed, double before, bool blind, bool cheat, bool seen)
     {
         // Win chance after this move, filled in later.
         public double? After;
         public readonly List<string> Luck = []; // in the order it came
         // Turns the row into the finished record.
-        public MoveStat ToStat() => new(advice, followed, before, After ?? before, LuckText(Luck), blind, cheat);
+        public MoveStat ToStat() => new(advice, followed, before, After ?? before, LuckText(Luck), blind, cheat, seen);
     }
 
     /// <summary>The last move, while its After is still to come; null when there is none.</summary>
@@ -99,7 +100,7 @@ public sealed class MatchRecap
         if (_cheatOn) _cheated++;
         Open?.After = _expectedChance; // no new advice in between
         // Record the move for the stats.
-        _moves.Add(new Row(_expectedLabel, followed, _expectedChance, _blind && !_adviceSeen, _cheatOn));
+        _moves.Add(new Row(_expectedLabel, followed, _expectedChance, _blind && !_adviceSeen, _cheatOn, _shellsSeen && !_cheatOn));
         // Only the first action after advice counts.
         _expected = null;
     }
@@ -116,10 +117,11 @@ public sealed class MatchRecap
     }
 
     /// <summary>
-    /// Cheat mode was switched on or off (off only counts once the load whose shells it showed is over): the moves played from now on count as played with it, in
-    /// the recap and in the stats. It carries over to the next match.
+    /// Cheat mode was switched on or off: the moves played from now on count as played with it, in
+    /// the recap and in the stats. It carries over to the next match. <paramref name="seen"/>: it has shown
+    /// this load's shells, which the stats mark on the moves played with it off.
     /// </summary>
-    public void OnCheat(bool on) => _cheatOn = on;
+    public void OnCheat(bool on, bool seen = false) => (_cheatOn, _shellsSeen) = (on, seen);
 
     /// <summary>
     /// The round is over: won (the dealer is down) or not (the player is). The open move's chance

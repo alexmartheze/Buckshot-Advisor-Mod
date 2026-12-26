@@ -49,7 +49,7 @@ public sealed class OverlayProcessSink : IAdviceSink, ICheatSwitch, IDisposable
     private bool _lastIsStats; // _lastExplain is match stats, which outlast some statuses
     private string? _lastStatus; // the last status sent, which decides that with the one after it
     private bool _cheat; // cheat mode as last sent; a reopened overlay is told when it's on
-    private bool _shellsSeen; // the same for the shells seen in cheat mode still counting
+    private bool _shellsSeen; // the same for the shells seen in cheat mode
     private double _volume; // the game's volume as last sent; a reopened overlay is told it too
 
     /// <summary>Why the overlay can't show anything right now, if it can't.</summary>

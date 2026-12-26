@@ -376,10 +376,10 @@ public class CheatModeTests
         Assert.DoesNotContain("Cheat", recap.Take());
     }
 
-    // A look at the shells with cheat mode, then off again: the rest of that load still counts as cheat
-    // mode, without luck for the player. The next load is clean.
+    // A look at the shells with cheat mode, then off again: the rest of that load is marked as
+    // shells seen, not as cheat mode, without luck for the player. The next load is clean.
     [Fact]
-    public void ShellsSeenInCheatModeCountUntilTheNextLoad()
+    public void ShellsSeenInCheatModeAreMarkedUntilTheNextLoad()
     {
         var (live, sink, _) = NewLive();
         live.OnMessage(new HelloMessage(LiveMode.CheatBridgeVersion, "singleplayer"));
@@ -398,7 +398,8 @@ public class CheatModeTests
 
         live.OnMessage(new PhaseMessage("Lost"));
         live.OnMessage(new PhaseMessage("Heaven"));
-        Assert.Equal([true, false], sink.Stats[^1].Moves.Select(m => m.Cheat));
+        Assert.All(sink.Stats[^1].Moves, m => Assert.False(m.Cheat)); // it was off for both
+        Assert.Equal([true, false], sink.Stats[^1].Moves.Select(m => m.Seen));
     }
 
     // A move is blind only if its advice was hidden all along: seeing it first, or peeking, spoils that
@@ -543,9 +544,9 @@ public class CheatModeTests
     }
 
     // Knowing some shells fairly isn't enough; once the magnifier and the counts give every one left,
-    // the mark goes and the next moves no longer count as cheat mode.
+    // the mark goes, on the panel and for the next moves in the stats.
     [Fact]
-    public void ShellsWorkedOutFairlyEndTheMarkAndTheCounting()
+    public void ShellsWorkedOutFairlyEndTheMark()
     {
         var (live, sink) = Peeked(2, 2, B, L, L, B);
         live.OnMessage(new ItemMessage(Side.Player, Item.MagnifyingGlass));
@@ -563,9 +564,25 @@ public class CheatModeTests
 
         live.OnMessage(new PhaseMessage("Lost"));
         live.OnMessage(new PhaseMessage("Heaven"));
-        var cheat = sink.Stats[^1].Moves.Select(m => m.Cheat).ToArray();
-        Assert.True(cheat[0]);
-        Assert.False(cheat[^1]);
+        var seen = sink.Stats[^1].Moves.Select(m => m.Seen).ToArray();
+        Assert.True(seen[0]);
+        Assert.False(seen[^1]);
+        Assert.DoesNotContain("Cheat", sink.Status[^1]); // no move counts as played with cheat mode
+    }
+
+    // Cheat mode on: cheat, not seen. Off again in the same load: seen, not cheat. The recap counts only the first.
+    [Fact]
+    public void AMoveIsEitherCheatModeOrShellsSeen()
+    {
+        var recap = new MatchRecap();
+        recap.OnCheat(true, seen: true);
+        Shoot(recap);
+        recap.OnCheat(false, seen: true);
+        Shoot(recap);
+        recap.OnCheat(false);
+        Shoot(recap);
+        Assert.Contains("(Cheat mode on for 1 of them)", recap.Take(out var stats));
+        Assert.Equal([(true, false), (false, true), (false, false)], stats!.Moves.Select(m => (m.Cheat, m.Seen)));
     }
 
     // The message the overlay gets, there and back.

@@ -35,7 +35,7 @@ public interface IAdviceSink
     void ShowCheat(bool on) { }
 
     /// <summary>
-    /// Whether moves still count as cheat mode once it is off, since it showed this load's shells. Sent
+    /// Whether cheat mode has shown the shells left in this load. Sent
     /// before the advice or status it goes with; the overlay marks it while cheat mode is off.
     /// </summary>
     void ShowShellsSeen(bool on) { }

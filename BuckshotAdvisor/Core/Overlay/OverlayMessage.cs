@@ -14,8 +14,8 @@ namespace BuckshotAdvisor.Core.Overlay;
 ///                                      why each move of the advice just sent gets its win chance
 ///   {"type":"quit"}                    close the overlay
 ///   {"type":"cheat","on":true}         cheat mode is on (or off): the overlay looks the part
-///   {"type":"shellsSeen","on":true}    cheat mode showed this load's shells, so moves still count as cheat
-///                                      mode once it is off (or no longer): the next picture says so
+///   {"type":"shellsSeen","on":true}    cheat mode showed this load's shells (or that no longer matters):
+///                                      the next picture says so while cheat mode is off
 ///   {"type":"volume","volume":0.8}     the game's volume, 0 to 1: the overlay's sounds follow it
 ///   {"type":"cue","cue":"Lucky"}       play one of the overlay's sounds (see SoundCue)
 ///   {"type":"gameUpdated"}             the game is newer than the mod: show the pop-up that says so
