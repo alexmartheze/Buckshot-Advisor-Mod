@@ -2175,6 +2175,7 @@ internal static partial class OverlayPainter
             Font title = fonts.Head, label = fonts.Body;
             var rows = new List<Row>();
             AddInfoHeading(rows, AdviceText.StatsInfoTitle, title, t, size, bright: true);
+            rows.Add(Spacer(2 * size)); // slightly more under the title's line than under a section's
             void Point(string term, params Row[] what)
             {
                 rows.Add(TextRow(Caps(t, term), label, InfoLabelColor(t)));
