@@ -844,15 +844,17 @@ internal static partial class OverlayPainter
     /// <summary>The labels in an info view: dimmer than the hotkeys, brighter than the text.</summary>
     private static Color InfoLabelColor(OverlayTheme t) => Blend(t.Dim, t.Text, 0.6f);
 
-    /// <summary>A section's heading in an info view, a size up from the lines under it, over a very faint dashed line, then a little room.</summary>
-    private static void AddInfoHeading(List<Row> rows, string text, Font font, OverlayTheme t, float scale)
+    /// <summary>A section's heading in an info view, a size up from the lines under it, over a dashed line as long as it is (very faint, or as
+    /// bright as a <see cref="Divider"/> with <paramref name="bright"/>), then a little room.</summary>
+    private static void AddInfoHeading(List<Row> rows, string text, Font font, OverlayTheme t, float scale, bool bright = false)
     {
         string caps = Caps(t, text);
         float h = font.GetHeight(96f), width = MeasureWidth(caps, font);
         rows.Add(new(h + 3 * scale, (g, r) =>
         {
             using (var brush = new SolidBrush(t.Text)) Text(g, caps, font, brush, new RectangleF(r.X, r.Y, r.Width, h), OneLine);
-            DrawDashedLine(g, r.X, r.X + width, MathF.Round(r.Y + h) + 0.5f, 55, scale); // the scroll fade's line, as long as the heading
+            if (bright) DrawDashes(g, r.X, r.X + width, MathF.Round(r.Y + h), t.Dim, scale);
+            else DrawDashedLine(g, r.X, r.X + width, MathF.Round(r.Y + h) + 0.5f, 55, scale); // the scroll fade's line
         }));
         rows.Add(Spacer(4 * scale));
     }
@@ -2171,7 +2173,8 @@ internal static partial class OverlayPainter
             // Three sizes of heading, all bigger than the text: the page's title, its two sections (set
             // out like the panel's info view, a line between them), and what each section explains.
             Font title = fonts.Head, label = fonts.Body;
-            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Divider(t, size) };
+            var rows = new List<Row>();
+            AddInfoHeading(rows, AdviceText.StatsInfoTitle, title, t, size, bright: true);
             void Point(string term, params Row[] what)
             {
                 rows.Add(TextRow(Caps(t, term), label, InfoLabelColor(t)));
