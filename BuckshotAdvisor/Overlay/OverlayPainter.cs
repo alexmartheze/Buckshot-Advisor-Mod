@@ -1151,6 +1151,21 @@ internal static partial class OverlayPainter
             DrawWrappedOnPixels(g, text, font, brush, r);
         });
 
+    /// <summary>
+    /// A wrapped paragraph exactly as tall as the lines <see cref="DrawWrappedOnPixels"/> puts it on, so the
+    /// gap under it is always the same.
+    /// </summary>
+    private static Row DrawnParagraph(string text, Font font, Color color, float width)
+    {
+        using var measure = Measurer();
+        int lines = DrawWrappedOnPixels(measure, text, font, null, new RectangleF(0, 0, width, float.MaxValue));
+        return new(lines * font.GetHeight(96f), (g, r) =>
+        {
+            using var brush = new SolidBrush(color);
+            DrawWrappedOnPixels(g, text, font, brush, r with { Width = width });
+        });
+    }
+
     /// <summary>How tall <paramref name="text"/> is wrapped as <see cref="Wrapped"/> in <paramref name="width"/>.</summary>
     private static float WrappedHeight(string text, Font font, float width)
     {
@@ -1285,12 +1300,14 @@ internal static partial class OverlayPainter
     /// A font's line height is a fraction of a pixel, so in one wrapped DrawString each line starts a
     /// little further off the grid than the last: some land on a pixel and are crisp, the ones that
     /// land on a half are smeared over two. Here every line starts where it would, rounded.
+    /// Returns how many lines it took; without a <paramref name="brush"/> it only counts them.
     /// </summary>
-    private static void DrawWrappedOnPixels(Graphics g, string text, Font font, Brush brush, RectangleF r)
+    private static int DrawWrappedOnPixels(Graphics g, string text, Font font, Brush? brush, RectangleF r)
     {
         float line = font.GetHeight(96f);
         string rest = text;
-        for (int i = 0; rest.Length > 0; i++)
+        int i = 0;
+        for (; rest.Length > 0; i++)
         {
             // How much of the rest GDI+ puts on its first line, in this width.
             g.MeasureString(Blanked(rest), font, new SizeF(r.Width, line * 1.5f), FirstLine, out int fitted, out _); // as drawn (see Blanked)
@@ -1298,11 +1315,12 @@ internal static partial class OverlayPainter
             string taken = rest[..fitted], shown = taken.TrimEnd(' ', '\r', '\n');
             float y = r.Y + MathF.Round(i * line);
             if (y > r.Bottom) break; // past the row, where DrawString would have stopped too
-            Text(g, shown, font, brush, new RectangleF(r.X, y, r.Width, line), OneLine);
+            if (brush != null) Text(g, shown, font, brush, new RectangleF(r.X, y, r.Width, line), OneLine);
             rest = rest[fitted..].TrimStart(' ');
             // A line ended by a line break: the break belongs to it, unless GDI+ left it for the next.
             if (!taken.EndsWith('\n')) { if (rest.StartsWith("\r\n")) rest = rest[2..]; else if (rest.StartsWith('\n')) rest = rest[1..]; }
         }
+        return i;
     }
 
     /// <summary>
@@ -2097,7 +2115,7 @@ internal static partial class OverlayPainter
     }
 
     /// <summary>
-    /// The stats window's info page: what the graph and each column show (<see cref="AdviceText.StatsHowItWorks"/>),
+    /// The stats window's info page: what the graph and each column show (<see cref="AdviceText.StatsGraphText"/>, <see cref="AdviceText.StatsColumnsHelp"/>),
     /// and the panel's line that goes back at the bottom, between its two dashed lines, lit with <paramref name="backLit"/>, its place given to
     /// <paramref name="backAt"/>. The rows fill <paramref name="height"/>, so the window keeps its size; a page that
     /// needs more makes it taller, up to <paramref name="most"/>, and past that is drawn smaller to fit.
@@ -2107,16 +2125,25 @@ internal static partial class OverlayPainter
         for (float size = scale; ; size *= 0.95f)
         {
             // Not disposed: the rows draw with them later (the finalizer frees them, like any Font).
-            Font heading = t.FontAt(InfoHeadingSize, size), label = t.FontAt(InfoLabelSize, size);
+            Font section = t.FontAt(InfoHeadingSize, size);
             var fonts = new Fonts(t, size);
-            var rows = new List<Row>();
-            AddInfoHeading(rows, AdviceText.StatsInfoTitle, heading, t, size);
-            foreach (var (term, text) in AdviceText.StatsHowItWorks)
+            // Three sizes of heading, all bigger than the text: the page's title, its two sections (set
+            // out like the panel's info view, a line between them), and what each section explains.
+            Font title = fonts.Head, label = fonts.Body;
+            var rows = new List<Row> { TextRow(Caps(t, AdviceText.StatsInfoTitle), title, t.Text), Spacer(4 * size) };
+            void Point(string term, params Row[] what)
             {
-                AddInfoPoint(rows, term, text, label, fonts.Small, t, width, size);
-                if (term == AdviceText.StatsHowItWorks[0].Term) // the graph's marks belong to its text
-                    rows.InsertRange(rows.Count - 1, GraphMarkRows(fonts.Small, t, width, size));
+                rows.Add(TextRow(Caps(t, term), label, InfoLabelColor(t)));
+                rows.AddRange(what);
+                rows.Add(Spacer(7 * size));
             }
+            AddInfoHeading(rows, AdviceText.StatsGraphTitle, section, t, size);
+            rows.Add(DrawnParagraph(AdviceText.StatsGraphText, fonts.Small, t.Dim, width));
+            rows.Add(Spacer(7 * size));
+            Point(AdviceText.StatsGraphMarksTitle, [.. GraphMarkRows(fonts.Small, t, width, size)]);
+            rows.Add(Divider(t, size));
+            AddInfoHeading(rows, AdviceText.StatsTableTitle, section, t, size);
+            foreach (var (term, text) in AdviceText.StatsColumnsHelp) Point(term, DrawnParagraph(text, fonts.Small, t.Dim, width));
             float lineScale = size;
             var back = BackLine(fonts.Body, t, size);
             Row[] end = [Divider(t, size), ClickableRow(back with
@@ -2270,12 +2297,12 @@ internal static partial class OverlayPainter
     {
         float indent = 8 * scale, nameAt = indent + (SwatchSize + 4) * scale;
         float textAt = nameAt + AdviceText.StatsGraphMarks.Max(m => MeasureWidth(Caps(t, m.Label), font)) + 8 * scale;
-        yield return Spacer(3 * scale);
+        yield return Spacer(2 * scale);
         foreach (var (label, text) in AdviceText.StatsGraphMarks)
         {
             string name = Caps(t, label);
             bool blind = label == AdviceText.BlindLabel;
-            var words = Paragraph(text, font, t.Dim, width - textAt);
+            var words = DrawnParagraph(text, font, t.Dim, width - textAt);
             yield return new(words.Height + 2 * scale, (g, r) =>
             {
                 float y = MathF.Round(r.Y);
@@ -2316,9 +2343,9 @@ internal static partial class OverlayPainter
         bool anyBlind = moves.Any(m => m.Blind), anyCheat = moves.Any(m => m.Cheat), anySeen = moves.Any(m => m.Seen);
         if (!anyBlind && !anyCheat && !anySeen) return RectangleF.Empty;
         float sw = SwatchSize * scale, kx = right;
-        // Cheat mode, then left of it the shells it showed: the same key without the tint, just the bar.
-        if (anyCheat) RedKey(AdviceText.CheatLabel, tinted: true);
+        // The shells cheat mode showed, just the bar, then left of it cheat mode itself: it always comes first.
         if (anySeen) RedKey(AdviceText.SeenLabel, tinted: false);
+        if (anyCheat) RedKey(AdviceText.CheatLabel, tinted: true);
         void RedKey(string label, bool tinted)
         {
             string key = Caps(t, label);

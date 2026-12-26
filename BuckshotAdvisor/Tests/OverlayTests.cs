@@ -193,9 +193,9 @@ public class OverlayTests
     [Fact]
     public void TheStatsInfoPageExplainsTheGraphAndEveryColumn()
     {
-        Assert.Equal(["The graph", "#", "Advice", "You", "Blind", "Cheat", "Luck", "+/-"], AdviceText.StatsHowItWorks.Select(p => p.Term));
-        Assert.Equal([AdviceText.BlindLabel, AdviceText.SeenLabel, AdviceText.CheatLabel], AdviceText.StatsGraphMarks.Select(m => m.Label));
-        Assert.Contains($"{StatusText.FlashAtMost * 100:0}% chance or less", AdviceText.StatsHowItWorks.Single(p => p.Term == "Luck").Text);
+        Assert.Equal(["#", "Advice", "You", "Blind", "Cheat", "Luck", "+/-"], AdviceText.StatsColumnsHelp.Select(p => p.Term));
+        Assert.Equal([AdviceText.BlindLabel, AdviceText.CheatLabel, AdviceText.SeenLabel], AdviceText.StatsGraphMarks.Select(m => m.Label));
+        Assert.Contains($"{StatusText.FlashAtMost * 100:0}% chance or less", AdviceText.StatsColumnsHelp.Single(p => p.Term == "Luck").Text);
     }
 
     // Advice with no moves doesn't throw.

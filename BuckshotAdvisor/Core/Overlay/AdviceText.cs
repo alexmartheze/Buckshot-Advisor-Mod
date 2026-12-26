@@ -236,14 +236,19 @@ public static class AdviceText
     /// <summary>The heading of the stats window's info page (its [i] button).</summary>
     public const string StatsInfoTitle = "How to read this panel";
 
-    /// <summary>The stats window's info page: the graph, then each column of the table, in the table's order.</summary>
-    public static IReadOnlyList<(string Term, string Text)> StatsHowItWorks { get; } =
-    [
-        ("The graph", "Your chance to win the round at each move, from your first move on the left to the last on the right, if you keep playing the best moves. "
+    /// <summary>The info page's two sections, and the heading over the graph's marks.</summary>
+    public const string StatsGraphTitle = "The graph", StatsTableTitle = "The table",
+        StatsGraphMarksTitle = "These marks only show up if they happened in that game";
+
+    /// <summary>The info page's text about the graph.</summary>
+    public const string StatsGraphText = "Your chance to win the round at each move, from your first move on the left to the last on the right, if you keep playing the best moves. "
             + "It reaches 100% when you win a round and 0% when you lose one. A straight jump up or down after that is the next round starting. "
             + "The arrows mark the highest and lowest points, and the dot is where it ended. "
-            + "Point at a move, on the graph or in the table, to see its details.\n"
-            + "These marks only show up if they happened in that game:"),
+            + "Point at a move, on the graph or in the table, to see its details.";
+
+    /// <summary>The info page's table section: each column, in the table's order.</summary>
+    public static IReadOnlyList<(string Term, string Text)> StatsColumnsHelp { get; } =
+    [
         ("#", "The move's number, in the order you played them."),
         ("Advice", "The best move at that point, as the advisor showed it."),
         ("You", "\"Followed\" means you played the advice. \"Ignored\" means you did something else."),
@@ -258,8 +263,8 @@ public static class AdviceText
     public static IReadOnlyList<(string Label, string Text)> StatsGraphMarks { get; } =
     [
         (BlindLabel, "Blind mode hid the advice."),
-        (SeenLabel, "Cheat mode was off, but had already shown you the shells."),
         (CheatLabel, "Cheat mode was on."),
+        (SeenLabel, "Cheat mode was off, but had already shown you the shells."),
     ];
 
     /// <summary>The button at the bottom of the stats window when its table doesn't fit: make it taller, or back to shorter.</summary>
