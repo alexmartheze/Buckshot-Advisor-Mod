@@ -242,9 +242,8 @@ public static class AdviceText
         ("The graph", "Your chance to win the round at each move, from your first move on the left to the last on the right, if you keep playing the best moves. "
             + "It reaches 100% when you win a round and 0% when you lose one. A straight jump up or down after that is the next round starting. "
             + "The arrows mark the highest and lowest points, and the dot is where it ended. "
-            + "Shaded parts were played in blind mode (a bar along the top) or cheat mode (red, a bar along the bottom). "
-            + "A red bar without the shading: cheat mode was off, but had already shown you the shells. "
-            + "Point at a move, on the graph or in the table, to see its details."),
+            + "Point at a move, on the graph or in the table, to see its details.\n"
+            + "These marks only show up if they happened in that game:"),
         ("#", "The move's number, in the order you played them."),
         ("Advice", "The best move at that point, as the advisor showed it."),
         ("You", "\"Followed\" means you played the advice. \"Ignored\" means you did something else."),
@@ -253,6 +252,14 @@ public static class AdviceText
         ("Luck", "A shot that went a way it had a 30% chance or less of going. \"Lucky\" and \"Unlucky\" are your shots, \"Dealer lucky\" and \"Dealer unlucky\" are his. "
             + "It doesn't count when the shooter could know the shell, like you in cheat mode or after it showed you the shells."),
         ("+/-", "How far your win chance moved by your next move, or by the end of the round. Green is up, red is down."),
+    ];
+
+    /// <summary>Under the info page's graph text: the graph's marks, in the order of their keys above it, each drawn beside its line.</summary>
+    public static IReadOnlyList<(string Label, string Text)> StatsGraphMarks { get; } =
+    [
+        (BlindLabel, "Blind mode hid the advice."),
+        (SeenLabel, "Cheat mode was off, but had already shown you the shells."),
+        (CheatLabel, "Cheat mode was on."),
     ];
 
     /// <summary>The button at the bottom of the stats window when its table doesn't fit: make it taller, or back to shorter.</summary>

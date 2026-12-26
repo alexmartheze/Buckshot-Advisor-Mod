@@ -2111,7 +2111,12 @@ internal static partial class OverlayPainter
             var fonts = new Fonts(t, size);
             var rows = new List<Row>();
             AddInfoHeading(rows, AdviceText.StatsInfoTitle, heading, t, size);
-            foreach (var (term, text) in AdviceText.StatsHowItWorks) AddInfoPoint(rows, term, text, label, fonts.Small, t, width, size);
+            foreach (var (term, text) in AdviceText.StatsHowItWorks)
+            {
+                AddInfoPoint(rows, term, text, label, fonts.Small, t, width, size);
+                if (term == AdviceText.StatsHowItWorks[0].Term) // the graph's marks belong to its text
+                    rows.InsertRange(rows.Count - 1, GraphMarkRows(fonts.Small, t, width, size));
+            }
             float lineScale = size;
             var back = BackLine(fonts.Body, t, size);
             Row[] end = [Divider(t, size), ClickableRow(back with
@@ -2258,6 +2263,48 @@ internal static partial class OverlayPainter
         });
 
     /// <summary>
+    /// The info page's lines for the graph's marks (<see cref="AdviceText.StatsGraphMarks"/>): each mark's
+    /// swatch and name as its key above the graph has them, then what it means, lined up in a column.
+    /// </summary>
+    private static IEnumerable<Row> GraphMarkRows(Font font, OverlayTheme t, float width, float scale)
+    {
+        float indent = 8 * scale, nameAt = indent + (SwatchSize + 4) * scale;
+        float textAt = nameAt + AdviceText.StatsGraphMarks.Max(m => MeasureWidth(Caps(t, m.Label), font)) + 8 * scale;
+        yield return Spacer(3 * scale);
+        foreach (var (label, text) in AdviceText.StatsGraphMarks)
+        {
+            string name = Caps(t, label);
+            bool blind = label == AdviceText.BlindLabel;
+            var words = Paragraph(text, font, t.Dim, width - textAt);
+            yield return new(words.Height + 2 * scale, (g, r) =>
+            {
+                float y = MathF.Round(r.Y);
+                DrawSwatch(g, r.X + indent, y, blind, tinted: label != AdviceText.SeenLabel, font, t, scale);
+                using (var ink = new SolidBrush(blind ? InfoLabelColor(t) : OverlayTheme.CheatRed)) Text(g, name, font, ink, r.X + nameAt, y);
+                words.Draw(g, new RectangleF(r.X + textAt, y, r.Width - textAt, words.Height));
+            });
+        }
+    }
+
+    /// <summary>A key's swatch, in 96-dpi pixels.</summary>
+    private const float SwatchSize = 10;
+
+    /// <summary>
+    /// A key's swatch beside text drawn at <paramref name="y"/>: its tint with its bar 1px off it, blind's
+    /// green and above, cheat's red and below. Not <paramref name="tinted"/>: the bar alone.
+    /// </summary>
+    private static void DrawSwatch(Graphics g, float x, float y, bool blind, bool tinted, Font font, OverlayTheme t, float scale)
+    {
+        float sw = SwatchSize * scale, gap = MathF.Round(scale), barH = MathF.Round(2 * scale);
+        float sy = MathF.Round(y + CapMiddle(font) - sw / 2); // whole pixels: crisp edges, clean 1px gaps
+        float bx = MathF.Round(x), by = blind ? sy + MathF.Round(scale) : sy - MathF.Round(2 * scale);
+        using var band = new SolidBrush(blind ? Color.FromArgb(26, t.Text) : Color.FromArgb(60, OverlayTheme.CheatRed));
+        using var bar = new SolidBrush(blind ? Color.FromArgb(200, t.Text) : Color.FromArgb(230, OverlayTheme.CheatRed));
+        if (tinted) g.FillRectangle(band, bx, by, sw, sw);
+        g.FillRectangle(bar, bx, blind ? by - gap - barH : by + sw + gap, sw, barH);
+    }
+
+    /// <summary>
     /// The trace's keys, right to left ending at <paramref name="right"/>, their text drawn at
     /// <paramref name="y"/>: each a swatch of its tint with its bar, 1px off it (blind's above, cheat's
     /// below), as on the trace. The boxes start centred on their key's capitals (see CapMiddle), then
@@ -2268,8 +2315,7 @@ internal static partial class OverlayPainter
     {
         bool anyBlind = moves.Any(m => m.Blind), anyCheat = moves.Any(m => m.Cheat), anySeen = moves.Any(m => m.Seen);
         if (!anyBlind && !anyCheat && !anySeen) return RectangleF.Empty;
-        float sw = 10 * scale, kx = right, gap = MathF.Round(scale), barH = MathF.Round(2 * scale);
-        float sy = MathF.Round(y + CapMiddle(fonts.Small) - sw / 2); // whole pixels: crisp edges, clean 1px gaps
+        float sw = SwatchSize * scale, kx = right;
         // Cheat mode, then left of it the shells it showed: the same key without the tint, just the bar.
         if (anyCheat) RedKey(AdviceText.CheatLabel, tinted: true);
         if (anySeen) RedKey(AdviceText.SeenLabel, tinted: false);
@@ -2278,11 +2324,7 @@ internal static partial class OverlayPainter
             string key = Caps(t, label);
             kx -= g.MeasureString(key, fonts.Small).Width;
             using (var keyInk = new SolidBrush(OverlayTheme.CheatRed)) Text(g, key, fonts.Small, keyInk, kx, y);
-            using var keyBand = new SolidBrush(Color.FromArgb(60, OverlayTheme.CheatRed));
-            using var redBar = new SolidBrush(Color.FromArgb(230, OverlayTheme.CheatRed));
-            float bx = MathF.Round(kx - sw - 4 * scale), by = sy - MathF.Round(2 * scale);
-            if (tinted) g.FillRectangle(keyBand, bx, by, sw, sw);
-            g.FillRectangle(redBar, bx, by + sw + gap, sw, barH);
+            DrawSwatch(g, kx - sw - 4 * scale, y, blind: false, tinted, fonts.Small, t, scale);
             kx -= sw + 4 * scale + 14 * scale;
         }
         if (anyBlind)
@@ -2290,12 +2332,8 @@ internal static partial class OverlayPainter
             string key = Caps(t, AdviceText.BlindLabel);
             kx -= g.MeasureString(key, fonts.Small).Width;
             using (var keyInk = new SolidBrush(t.Dim)) Text(g, key, fonts.Small, keyInk, kx, y);
-            using var band = new SolidBrush(Color.FromArgb(26, t.Text));
-            using var bar = new SolidBrush(Color.FromArgb(200, t.Text));
-            float bx = MathF.Round(kx - sw - 4 * scale), by = sy + MathF.Round(scale);
-            g.FillRectangle(band, bx, by, sw, sw);
-            g.FillRectangle(bar, bx, by - gap - barH, sw, barH);
-            kx = bx;
+            kx = MathF.Round(kx - sw - 4 * scale);
+            DrawSwatch(g, kx, y, blind: true, tinted: true, fonts.Small, t, scale);
         }
         else kx += 14 * scale; // the red keys alone: back to its box's left edge
         return RectangleF.FromLTRB(kx, y - 4 * scale, right, y + fonts.Small.GetHeight(96f) + 2 * scale);

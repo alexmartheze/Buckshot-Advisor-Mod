@@ -194,6 +194,7 @@ public class OverlayTests
     public void TheStatsInfoPageExplainsTheGraphAndEveryColumn()
     {
         Assert.Equal(["The graph", "#", "Advice", "You", "Blind", "Cheat", "Luck", "+/-"], AdviceText.StatsHowItWorks.Select(p => p.Term));
+        Assert.Equal([AdviceText.BlindLabel, AdviceText.SeenLabel, AdviceText.CheatLabel], AdviceText.StatsGraphMarks.Select(m => m.Label));
         Assert.Contains($"{StatusText.FlashAtMost * 100:0}% chance or less", AdviceText.StatsHowItWorks.Single(p => p.Term == "Luck").Text);
     }
 
